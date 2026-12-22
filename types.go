@@ -297,3 +297,11 @@ const (
 	category {` + siteCategoryFields + `}
 	highlighted created updated `
 )
+
+// SceneRef names a [Scene].
+type SceneRef struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+const sceneRefFields = ` id title `
