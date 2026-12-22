@@ -1,0 +1,50 @@
+name: Bug Report
+description: Report a bug or unexpected behavior
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened? What did you expect instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps to trigger the bug — a short Go snippet is ideal.
+      placeholder: |
+        c := stashbox.NewClient("https://box.example.test/graphql")
+        scenes, _, err := c.FindScenes(ctx, stashbox.SceneFilter{}, 1, 10)
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output / error message
+      description: Paste the error. A `*stashbox.APIError` carries the GraphQL messages verbatim, which is usually the useful part.
+      render: text
+
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: stashbox-go version, Go version, and the server's version (`c.Version(ctx)`)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Scenes and fingerprints
+        - Performers / studios / tags / sites
+        - Search
+        - Transport, auth or errors
+        - Other
+    validations:
+      required: true
