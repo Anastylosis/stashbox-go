@@ -206,7 +206,7 @@ In the details of an edit:
 |---|---|---|
 | `Create` | none | all of the new record |
 | `Modify` | the record | what changes |
-| `Merge` | the record to keep, with `MergeSourceIDs` | nil, or what changes too |
+| `Merge` | the record to keep, with `MergeSourceIDs` | nil, or what changes too; a tag needs its `Aliases` |
 | `Destroy` | the record | nil |
 
 `UpdateSceneEdit` and its siblings replace the *whole* proposal, so pass
@@ -222,6 +222,8 @@ comment on the edit says why.
 
 Before proposing a new record, `FindExistingScenes` and
 `FindExistingPerformers` look for it among the records and the pending edits.
+The edits include changes to existing records: only one whose `Operation` is
+`Create` proposes a new one.
 
 ## Changing records
 
@@ -233,7 +235,8 @@ once, without an edit or a vote, and take the MODIFY role.
   description too.
 - `UpdateScene` also replaces the fingerprints, and hands them all to you unless
   `UserIDs` says whose they are.
-- An id or a gender cannot be cleared this way; use an edit.
+- An id, a gender or a number cannot be cleared this way; use an edit. A text
+  is stored as empty rather than as unknown, which looks the same here.
 - **A direct delete is for good.** An edit with `Destroy` only marks the record
   deleted.
 
@@ -244,7 +247,7 @@ updates change only what is set.
 
 `CreateImage` uploads a picture of up to 10 MiB and returns the id to put in
 `ImageIDs`. `CreateImageFromURL` only records an address: the server does not
-fetch it.
+fetch it, and v0.10.3 holds one such picture at a time.
 
 ## Notifications
 
@@ -259,6 +262,7 @@ silently drops types your role does not allow.
 only its owner and admins can fetch one. The API key is not selected;
 `RegenerateAPIKey` makes a new one, and the old stops working.
 
+- `DeleteUser` leaves the user's pending edits open.
 - `UpdateUser` always replaces the roles, so nil is refused.
 - `FindAccounts` can only filter by a part of the name or the email.
 - Asking to reset the password of an unknown address succeeds.

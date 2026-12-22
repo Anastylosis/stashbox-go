@@ -2,6 +2,7 @@ package stashbox
 
 import (
 	"context"
+	"slices"
 	"time"
 )
 
@@ -61,6 +62,9 @@ func (s SceneDetails) input(mode writeMode) (map[string]any, error) {
 	prints, err := fingerprintInputs(s.Fingerprints)
 	if err != nil {
 		d.fail("fingerprints: %w", err)
+	}
+	if mode.edit() && slices.ContainsFunc(s.Fingerprints, func(f FingerprintInput) bool { return len(f.UserIDs) > 0 }) {
+		d.fail("fingerprints: an edit submits for its author only, not for UserIDs")
 	}
 	if !mode.edit() {
 		for _, f := range prints {

@@ -28,6 +28,8 @@ func (c *Client) CreateImage(ctx context.Context, picture []byte) (*Image, error
 
 // CreateImageFromURL records a picture by its address; it takes the EDIT role.
 // The server neither fetches nor checks it, so its size stays unknown.
+// stash-box v0.10.3 holds only one such picture at a time: the next one fails
+// until the first is deleted.
 func (c *Client) CreateImageFromURL(ctx context.Context, url string) (*Image, error) {
 	if err := notBlank("imageCreate", "url", url); err != nil {
 		return nil, err

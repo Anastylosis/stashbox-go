@@ -166,7 +166,7 @@ type Performer struct {
 // BodyModification is a tattoo or a piercing.
 type BodyModification struct {
 	Location    string `json:"location"`
-	Description string `json:"description"`
+	Description string `json:"description,omitempty"` // left out, or the server sees a change
 }
 
 // Gender is a performer's gender, empty when unknown.

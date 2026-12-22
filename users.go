@@ -151,7 +151,8 @@ func (c *Client) UpdateUser(ctx context.Context, id string, update AccountUpdate
 	}{id, update})
 }
 
-// DeleteUser removes a user and cancels their pending edits; admins only.
+// DeleteUser removes a user; admins only. Their pending edits stay open, with
+// no User.
 func (c *Client) DeleteUser(ctx context.Context, id string) error {
 	return c.destroy(ctx, "userDestroy", "UserDestroyInput", id)
 }
@@ -300,7 +301,8 @@ func (c *Client) CreateInviteCodes(ctx context.Context, options InviteOptions) (
 }
 
 // RevokeInviteCode removes one of the user's invite codes and gives back the
-// token it cost. Another user's takes the MANAGE_INVITES role.
+// token it cost. Another user's takes the MANAGE_INVITES role, and gives nothing
+// back.
 func (c *Client) RevokeInviteCode(ctx context.Context, code string) error {
 	if err := notBlank("rescindInviteCode", "code", code); err != nil {
 		return err

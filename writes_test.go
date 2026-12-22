@@ -50,6 +50,7 @@ func TestInputsCoverTheSchema(t *testing.T) {
 	hash := FingerprintInput{Hash: Hash{OSHash, "a"}, Duration: 1, UserIDs: []string{"u"}}
 	newScene, newPerformer := fullScene(), fullPerformer()
 	newScene.DraftID, newPerformer.DraftID = new("d"), new("d")
+	newScene.Fingerprints = []FingerprintInput{{Hash: hash.Hash, Duration: 1}}
 	merge := EditRequest{Operation: Merge, TargetID: "1", MergeSourceIDs: []string{"2"}, Comment: "x", Bot: true}
 	create := EditRequest{Operation: Create}
 	ref := DraftRef{"x", "1"}
@@ -160,6 +161,10 @@ func TestInputsCoverTheSchema(t *testing.T) {
 		if strings.HasSuffix(c.typ, "EditDetailsInput") {
 			sent = sent["details"].(map[string]any)
 		}
+		delete(excluded, "FingerprintInput.user_ids")
+		if c.typ == "SceneEditDetailsInput" {
+			excluded["FingerprintInput.user_ids"] = "an edit ignores it"
+		}
 		checkInput(t, c.typ, def, sent, excluded)
 	}
 }
@@ -250,8 +255,23 @@ func TestWritesRefused(t *testing.T) {
 		"destroy with details":       scene(EditRequest{Operation: Destroy, TargetID: "1"}, &SceneDetails{}),
 		"no operation":               scene(EditRequest{TargetID: "1"}, nil),
 		"clearing a name":            func(c *Client) error { _, err := c.SubmitTagEdit(bg, modify, &TagDetails{Name: new("")}); return err },
-		"immediate vote":             func(c *Client) error { _, err := c.VoteOnEdit(bg, "1", VoteImmediateAccept); return err },
-		"empty amendment":            func(c *Client) error { _, err := c.AmendEdit(bg, "1", EditAmendment{Reason: "x"}); return err },
+		"tag merge without aliases": func(c *Client) error {
+			_, err := c.SubmitTagEdit(bg, EditRequest{Operation: Merge, TargetID: "1", MergeSourceIDs: []string{"2"}}, nil)
+			return err
+		},
+		"new scene with prints of others": scene(EditRequest{Operation: Create}, new(fullScene())),
+		"bot on an update": func(c *Client) error {
+			_, err := c.UpdateTagEdit(bg, "1", EditRequest{Operation: Modify, TargetID: "1", Bot: true}, &TagDetails{Name: new("x")})
+			return err
+		},
+		"update clearing a number": func(c *Client) error {
+			d := fullPerformer()
+			d.Height = new(0)
+			_, err := c.UpdatePerformer(bg, "1", d)
+			return err
+		},
+		"immediate vote":  func(c *Client) error { _, err := c.VoteOnEdit(bg, "1", VoteImmediateAccept); return err },
+		"empty amendment": func(c *Client) error { _, err := c.AmendEdit(bg, "1", EditAmendment{Reason: "x"}); return err },
 		"md5": func(c *Client) error {
 			return c.SubmitFingerprint(bg, "1", FingerprintInput{Hash: Hash{MD5, "a"}, Duration: 1}, "")
 		},
@@ -366,5 +386,15 @@ func TestForbiddenOnAWrite(t *testing.T) {
 	s := newStub(t, `{"errors":[{"message":"not authorized"}],"data":null}`)
 	if err := s.DeleteScene(bg, "1"); !errors.Is(err, ErrForbidden) {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestAmendEditDropsRepeats(t *testing.T) {
+	s := newStub(t, `{"data":{"amendEdit":{"id":"1"}}}`)
+	if _, err := s.AmendEdit(bg, "1", EditAmendment{Reason: "x", Added: map[string][]int{"urls": {2, 1, 2}}}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(s.vars(t), `"indices":[1,2]`) {
+		t.Errorf("sent %s", s.vars(t))
 	}
 }

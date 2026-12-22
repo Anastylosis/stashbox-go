@@ -288,8 +288,9 @@ type ExistingSceneQuery struct {
 	Fingerprints []Hash
 }
 
-// FindExistingScenes returns the scenes, and the pending edits for new ones,
-// with the same title and studio or with any of the fingerprints.
+// FindExistingScenes returns the scenes and the pending edits with the same
+// title and studio or with any of the fingerprints. The edits include changes to
+// existing records, so check their Operation; there the title's case counts.
 func (c *Client) FindExistingScenes(ctx context.Context, query ExistingSceneQuery) ([]Scene, []Edit, error) {
 	const root = "queryExistingScene"
 	if (query.Title == "") != (query.StudioID == "") {
@@ -319,15 +320,17 @@ func (c *Client) FindExistingScenes(ctx context.Context, query ExistingSceneQuer
 
 // ExistingPerformerQuery describes a performer that may already be on the server.
 type ExistingPerformerQuery struct {
-	// Name and Disambiguation must both match, an empty one included.
+	// Name and Disambiguation must both match, an empty one included. Pending
+	// edits are matched by name alone.
 	Name           string
 	Disambiguation string
 	URLs           []string
 }
 
-// FindExistingPerformers returns the performers, and the pending edits for new
-// ones, with the same name or with any of the links. Deleted performers are
-// among them.
+// FindExistingPerformers returns the performers and the pending edits with the
+// same name or with any of the links. Deleted performers are among them. The
+// edits include changes to existing records, so check their Operation; there the
+// name's case counts.
 func (c *Client) FindExistingPerformers(ctx context.Context, query ExistingPerformerQuery) ([]Performer, []Edit, error) {
 	const root = "queryExistingPerformer"
 	if query.Name == "" && len(query.URLs) == 0 {

@@ -28,7 +28,7 @@ type FingerprintInput struct {
 	// Duration is that of the file in seconds, and may not be 0.
 	Duration int
 	// UserIDs submits for others, which takes the MODIFY role; without it
-	// stash-box submits for the user instead.
+	// stash-box submits for the user instead. An edit cannot do this.
 	UserIDs []string
 }
 
@@ -103,8 +103,10 @@ func (d *details) number(name string, v *int) {
 		return
 	}
 	switch {
-	case *v != 0 || d.mode == forUpdate:
+	case *v != 0:
 		d.m[name] = *v
+	case d.mode == forUpdate:
+		d.fail("%s cannot be cleared by a direct update; submit an edit", name)
 	case d.mode == forChange:
 		d.m[name] = nil
 	}

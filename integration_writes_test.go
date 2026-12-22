@@ -343,6 +343,19 @@ func TestLiveEditKinds(t *testing.T) {
 		t.Errorf("merged = %+v %v", got, err)
 	}
 
+	e, err = c.SubmitPerformerEdit(bg, EditRequest{Operation: Merge, TargetID: p, MergeSourceIDs: []string{env("UNKNOWN_PERFORMER")}}, nil, nil)
+	check(t, err)
+	if e.Options == nil || e.Options.SetMergeAliases == nil || !*e.Options.SetMergeAliases {
+		t.Errorf("default options = %+v", e.Options)
+	}
+	_, err = c.CancelEdit(bg, e.ID)
+	check(t, err)
+
+	inked := newInked(t, c)
+	if _, err := c.SubmitPerformerEdit(bg, EditRequest{Operation: Modify, TargetID: inked.ID}, &PerformerDetails{Tattoos: inked.Tattoos}, nil); err == nil {
+		t.Error("sending a tattoo back unchanged counts as a change")
+	}
+
 	st := apply(c.SubmitStudioEdit(bg, create, &StudioDetails{Name: new("Edit Studio"), ParentID: new(env("NETWORK")), Aliases: []string{"es"}}))
 	cleanup(t, "studio", func() error { return c.DeleteStudio(bg, st) })
 	e, err = c.SubmitStudioEdit(bg, EditRequest{Operation: Modify, TargetID: st}, &StudioDetails{Name: new("Edited"), ParentID: new("")})
@@ -708,4 +721,12 @@ func TestLiveWriteTraps(t *testing.T) {
 	for _, code := range a.InviteCodes {
 		check(t, c.RevokeInviteCode(bg, code.ID))
 	}
+}
+
+func newInked(t *testing.T, c *Client) *Performer {
+	t.Helper()
+	p, err := c.CreatePerformer(bg, PerformerDetails{Name: new("Inked"), Tattoos: []BodyModification{{Location: "arm"}}})
+	check(t, err)
+	cleanup(t, "performer", func() error { return c.DeletePerformer(bg, p.ID) })
+	return p
 }

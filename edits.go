@@ -113,8 +113,8 @@ type EditTarget struct {
 }
 
 // AliasOptions says what an edit does to the names a performer is credited
-// under. Nil leaves the choice to the server: false for the first, true for
-// the second.
+// under. Nil means the server's default: false for the first, true for the
+// second.
 type AliasOptions struct {
 	// SetModifyAliases credits the old name on scenes when Name changes.
 	SetModifyAliases *bool `json:"set_modify_aliases,omitempty"`
@@ -362,6 +362,11 @@ func submitEdit(ctx context.Context, c *Client, root, updateRoot, inputType, id 
 	in := map[string]any{"edit": edit}
 	if options != nil {
 		in["options"] = options
+	} else if root == "performerEdit" && r.Operation == Merge {
+		in["options"] = AliasOptions{} // the defaults apply only within an object
+	}
+	if update && r.Bot {
+		return nil, fmt.Errorf("stashbox: %s: Bot is set when an edit is submitted and cannot be changed", updateRoot)
 	}
 	switch {
 	case r.Operation == Destroy && given:
@@ -405,7 +410,7 @@ func (c *Client) SubmitSceneEdit(ctx context.Context, request EditRequest, detai
 
 // UpdateSceneEdit replaces what the user's own pending edit proposes, which
 // drops its votes. Operation and TargetID have to be those of the edit, since
-// the server does not check. A server limits how often this can be done.
+// the server does not check, and Bot cannot be set. A server limits how often this can be done.
 func (c *Client) UpdateSceneEdit(ctx context.Context, editID string, request EditRequest, details *SceneDetails) (*Edit, error) {
 	return c.sceneEdit(ctx, editID, true, request, details)
 }
@@ -445,7 +450,8 @@ func (c *Client) studioEdit(ctx context.Context, id string, update bool, r EditR
 }
 
 // SubmitTagEdit proposes a change to a tag, or a new one. It takes the EDIT
-// role and on some servers EDIT_TAGS; see [Config].
+// role and on some servers EDIT_TAGS; see [Config]. A Merge needs Aliases, all
+// that the tag is to have: the server would drop them otherwise.
 func (c *Client) SubmitTagEdit(ctx context.Context, request EditRequest, details *TagDetails) (*Edit, error) {
 	return c.tagEdit(ctx, "", false, request, details)
 }
@@ -456,6 +462,9 @@ func (c *Client) UpdateTagEdit(ctx context.Context, editID string, request EditR
 }
 
 func (c *Client) tagEdit(ctx context.Context, id string, update bool, r EditRequest, d *TagDetails) (*Edit, error) {
+	if r.Operation == Merge && (d == nil || d.Aliases == nil) {
+		return nil, fmt.Errorf("stashbox: tagEdit: Aliases is nil, and the merge would remove those of the target; pass them all")
+	}
 	return submitEdit(ctx, c, "tagEdit", "tagEditUpdate", "TagEditInput", id, update, r, orZero(d).input, d != nil, nil)
 }
 
@@ -507,7 +516,7 @@ type EditFilter struct {
 	Favorites bool
 	MyVote    MyVote
 	Bot       *bool
-	// NotMine leaves out the user's own edits.
+	// NotMine leaves out the user's own edits, and those of deleted users.
 	NotMine bool
 
 	// Sort is by creation and Direction descending unless set.
@@ -598,8 +607,8 @@ func (c *Client) UpdateEditComment(ctx context.Context, commentID, comment, reas
 }
 
 // HideEditComment hides a comment or shows it again; moderators only. The
-// comment an edit was submitted with cannot be hidden. reason goes to the
-// audit log and may be empty.
+// oldest comment on an edit cannot be hidden. reason goes to the audit log and
+// may be empty.
 func (c *Client) HideEditComment(ctx context.Context, commentID string, hidden bool, reason string) (*EditComment, error) {
 	if err := notBlank("hideEditComment", "id", commentID); err != nil {
 		return nil, err
@@ -666,6 +675,8 @@ func (c *Client) AmendEdit(ctx context.Context, id string, amendment EditAmendme
 	for name, lists := range map[string]map[string][]int{"remove_added_items": amendment.Added, "remove_removed_items": amendment.Removed} {
 		var items []map[string]any
 		for field, indices := range lists {
+			// The server removes one item per entry, so a repeat takes a neighbour.
+			indices = slices.Compact(slices.Sorted(slices.Values(indices)))
 			items = append(items, map[string]any{"field": field, "indices": indices})
 		}
 		if len(items) > 0 {
