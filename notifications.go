@@ -1,0 +1,169 @@
+package stashbox
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+)
+
+// NotificationType is what a notification is about.
+type NotificationType string
+
+// The notification types. NotifyFingerprintMoved comes for phashes only.
+const (
+	NotifyFavoritePerformerScene NotificationType = "FAVORITE_PERFORMER_SCENE"
+	NotifyFavoritePerformerEdit  NotificationType = "FAVORITE_PERFORMER_EDIT"
+	NotifyFavoriteStudioScene    NotificationType = "FAVORITE_STUDIO_SCENE"
+	NotifyFavoriteStudioEdit     NotificationType = "FAVORITE_STUDIO_EDIT"
+	NotifyCommentOwnEdit         NotificationType = "COMMENT_OWN_EDIT"
+	NotifyDownvoteOwnEdit        NotificationType = "DOWNVOTE_OWN_EDIT"
+	NotifyFailedOwnEdit          NotificationType = "FAILED_OWN_EDIT"
+	NotifyCommentCommentedEdit   NotificationType = "COMMENT_COMMENTED_EDIT"
+	NotifyCommentVotedEdit       NotificationType = "COMMENT_VOTED_EDIT"
+	NotifyUpdatedEdit            NotificationType = "UPDATED_EDIT"
+	NotifyFingerprintedSceneEdit NotificationType = "FINGERPRINTED_SCENE_EDIT"
+	NotifyFingerprintMoved       NotificationType = "FINGERPRINT_MOVED"
+)
+
+// Notification tells the user that something happened.
+type Notification struct {
+	Created time.Time `json:"created"`
+	Read    bool      `json:"read"`
+	// Level is "NORMAL" or "URGENT".
+	Level string           `json:"level"`
+	Data  NotificationData `json:"data"`
+}
+
+// NotificationData is what a [Notification] is about.
+type NotificationData struct {
+	// Kind is the name of stash-box's type, such as "CommentOwnEdit".
+	Kind string `json:"__typename"`
+	// Edit is set for the edit types, and Comment for the comment types.
+	Edit    *EditRef             `json:"edit"`
+	Comment *NotificationComment `json:"comment"`
+	// Scene is set for the types about a favorite's scene.
+	Scene *SceneRef `json:"scene"`
+	// FromScene, ToScene and Hash are set for NotifyFingerprintMoved.
+	FromScene *SceneRef `json:"source_scene"`
+	ToScene   *SceneRef `json:"target_scene"`
+	Hash      string    `json:"fingerprint_hash"`
+}
+
+// NotificationComment is a comment and the edit it was made on.
+type NotificationComment struct {
+	EditComment
+	Edit EditRef `json:"edit"`
+}
+
+// EditRef names an [Edit].
+type EditRef struct {
+	ID         string     `json:"id"`
+	TargetType TargetType `json:"target_type"`
+	Operation  Operation  `json:"operation"`
+	Status     EditStatus `json:"status"`
+}
+
+const (
+	editRefFields      = ` id target_type operation status `
+	notificationFields = ` created read level data { __typename
+		... on FavoritePerformerScene { scene {` + sceneRefFields + `} }
+		... on FavoritePerformerEdit { edit {` + editRefFields + `} }
+		... on FavoriteStudioScene { scene {` + sceneRefFields + `} }
+		... on FavoriteStudioEdit { edit {` + editRefFields + `} }
+		... on CommentOwnEdit { comment {` + notificationCommentFields + `} }
+		... on DownvoteOwnEdit { edit {` + editRefFields + `} }
+		... on FailedOwnEdit { edit {` + editRefFields + `} }
+		... on CommentCommentedEdit { comment {` + notificationCommentFields + `} }
+		... on CommentVotedEdit { comment {` + notificationCommentFields + `} }
+		... on UpdatedEdit { edit {` + editRefFields + `} }
+		... on FingerprintedSceneEdit { edit {` + editRefFields + `} }
+		... on FingerprintMovedScene { source_scene {` + sceneRefFields + `} target_scene {` + sceneRefFields + `} fingerprint_hash } } `
+	notificationCommentFields = editCommentFields + ` edit {` + editRefFields + `} `
+)
+
+// notificationKinds maps stash-box's data types to its notification types.
+var notificationKinds = map[string]NotificationType{
+	"FavoritePerformerScene": NotifyFavoritePerformerScene,
+	"FavoritePerformerEdit":  NotifyFavoritePerformerEdit,
+	"FavoriteStudioScene":    NotifyFavoriteStudioScene,
+	"FavoriteStudioEdit":     NotifyFavoriteStudioEdit,
+	"CommentOwnEdit":         NotifyCommentOwnEdit,
+	"DownvoteOwnEdit":        NotifyDownvoteOwnEdit,
+	"FailedOwnEdit":          NotifyFailedOwnEdit,
+	"CommentCommentedEdit":   NotifyCommentCommentedEdit,
+	"CommentVotedEdit":       NotifyCommentVotedEdit,
+	"UpdatedEdit":            NotifyUpdatedEdit,
+	"FingerprintedSceneEdit": NotifyFingerprintedSceneEdit,
+	"FingerprintMovedScene":  NotifyFingerprintMoved,
+}
+
+// Type is the notification's type.
+func (n Notification) Type() NotificationType { return notificationKinds[n.Data.Kind] }
+
+// targetID is the id stash-box knows the notification by.
+func (n Notification) targetID() string {
+	switch {
+	case n.Data.Comment != nil:
+		return n.Data.Comment.ID
+	case n.Data.Edit != nil:
+		return n.Data.Edit.ID
+	case n.Data.Scene != nil:
+		return n.Data.Scene.ID
+	case n.Data.FromScene != nil:
+		return n.Data.FromScene.ID
+	}
+	return ""
+}
+
+// FindNotifications returns one page of the user's notifications, newest
+// first, and how many there are in all. An empty kind means every type. page
+// counts from 1; perPage 0 means 25.
+func (c *Client) FindNotifications(ctx context.Context, kind NotificationType, unreadOnly bool, page, perPage int) ([]Notification, int, error) {
+	in := map[string]any{"unread_only": unreadOnly}
+	if kind != "" {
+		in["type"] = kind
+	}
+	return findPage[Notification](ctx, c, "queryNotifications", "notifications", "QueryNotificationsInput", notificationFields, in, page, perPage)
+}
+
+// UnreadCount is how many notifications the user has not read.
+type UnreadCount struct {
+	Total  int `json:"total"`
+	Urgent int `json:"urgent"`
+}
+
+const unreadFields = ` total urgent `
+
+// UnreadNotifications counts the user's unread notifications.
+func (c *Client) UnreadNotifications(ctx context.Context) (UnreadCount, error) {
+	return result[UnreadCount](ctx, c, "getUnreadNotificationCount", `{ getUnreadNotificationCount {`+unreadFields+`} }`, nil, "getUnreadNotificationCount")
+}
+
+// MarkNotificationRead marks one notification from [Client.FindNotifications]
+// as read, together with any other of its type about the same record.
+func (c *Client) MarkNotificationRead(ctx context.Context, notification Notification) error {
+	kind, id := notification.Type(), notification.targetID()
+	if kind == "" || id == "" {
+		return fmt.Errorf("stashbox: markNotificationsRead: not a notification from FindNotifications")
+	}
+	return do(ctx, c, "markNotificationsRead", "notification: MarkNotificationReadInput",
+		map[string]any{"notification": map[string]any{"type": kind, "id": id}})
+}
+
+// MarkAllNotificationsRead marks every notification of the user as read.
+func (c *Client) MarkAllNotificationsRead(ctx context.Context) error {
+	return do(ctx, c, "markNotificationsRead", "notification: MarkNotificationReadInput", map[string]any{})
+}
+
+// SetNotificationSubscriptions replaces the types the user is notified of;
+// none turns them all off. The server silently drops those that take a role
+// the user lacks, VOTE or EDIT; [Client.FindAccount] shows what it kept.
+func (c *Client) SetNotificationSubscriptions(ctx context.Context, kinds ...NotificationType) error {
+	if slices.ContainsFunc(kinds, func(k NotificationType) bool { return strings.TrimSpace(string(k)) == "" }) {
+		return fmt.Errorf("stashbox: updateNotificationSubscriptions: blank type")
+	}
+	return do(ctx, c, "updateNotificationSubscriptions", "subscriptions: [NotificationEnum!]!",
+		map[string]any{"subscriptions": append([]NotificationType{}, kinds...)})
+}
