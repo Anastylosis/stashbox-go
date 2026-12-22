@@ -1,0 +1,33 @@
+# The stash-box that stashbox-go is developed and tested against. See
+# docs/testing.md.
+#
+#   dev/reset.sh          wipe, start, seed; writes dev/credentials.env
+#   dev/test.sh           run the live suite against it
+#
+# Docker Hub has no per-release tags for stash-box, so the image is pinned by
+# digest: this one is v0.10.3. Bump deliberately.
+name: stashbox-go
+services:
+  postgres:
+    build: ./postgres
+    image: stashbox-go-postgres:18
+    environment:
+      POSTGRES_USER: stashbox
+      POSTGRES_PASSWORD: rig
+      POSTGRES_DB: stash-box
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U stashbox -d stash-box
+      interval: 1s
+      retries: 60
+  stash-box:
+    image: stashapp/stash-box@sha256:1f1b9126481295b702eb6c75b36226a7921fc493fdb17077505c2c305859b90f
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      STASH_BOX_BOOTSTRAP_ADMIN_USERNAME: rigadmin
+      STASH_BOX_BOOTSTRAP_ADMIN_PASSWORD: ${RIG_PASSWORD:-}
+    ports:
+      - "127.0.0.1:9996:9998"
+    volumes:
+      - ./_box-data:/root/.stash-box
