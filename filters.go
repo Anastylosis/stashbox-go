@@ -1,6 +1,7 @@
 package stashbox
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -127,17 +128,17 @@ func (q *criteria) ids(name string, f *IDFilter, allowed ...Match) {
 	q.m[name] = map[string]any{"modifier": match, "value": ids}
 }
 
-func (q *criteria) compare(name string, cmp Compare, value any, allowed ...Compare) {
-	if cmp == "" {
-		cmp = Equals
+func (q *criteria) compare(name string, op Compare, value any, allowed ...Compare) {
+	if op == "" {
+		op = Equals
 	}
-	if !slices.Contains(append(allowed, Equals, NotEquals, IsNull, NotNull), cmp) {
-		q.fail("filter %s does not support %s", name, cmp)
+	if !slices.Contains(append(allowed, Equals, NotEquals, IsNull, NotNull), op) {
+		q.fail("filter %s does not support %s", name, op)
 	}
-	if s, ok := value.(string); ok && strings.TrimSpace(s) == "" && cmp != IsNull && cmp != NotNull {
+	if s, ok := value.(string); ok && strings.TrimSpace(s) == "" && op != IsNull && op != NotNull {
 		q.fail("filter %s has a blank value", name)
 	}
-	q.m[name] = map[string]any{"modifier": cmp, "value": value}
+	q.m[name] = map[string]any{"modifier": op, "value": value}
 }
 
 func (q *criteria) text(name string, f *StringFilter) {
@@ -158,13 +159,11 @@ func (q *criteria) date(name string, f *DateFilter) {
 	}
 }
 
-func (q *criteria) sort(sort string, d Direction) {
-	if sort != "" {
-		q.m["sort"] = sort
-	}
-	if d != "" {
-		q.m["direction"] = d
-	}
+// sort always sends both, falling back on stash-box's defaults: servers that
+// imitate it require them.
+func (q *criteria) sort(sort, defaultSort string, d, defaultDir Direction) {
+	q.m["sort"] = cmp.Or(sort, defaultSort)
+	q.m["direction"] = cmp.Or(d, defaultDir)
 }
 
 func (q *criteria) input(extra map[string]any) (map[string]any, error) {

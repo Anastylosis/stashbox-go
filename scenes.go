@@ -106,7 +106,7 @@ func (f SceneFilter) input() (map[string]any, error) {
 	if f.SubmittedByMe {
 		q.m["has_fingerprint_submissions"] = true
 	}
-	q.sort(string(f.Sort), f.Direction)
+	q.sort(string(f.Sort), string(SceneByDate), f.Direction, Descending)
 	return q.input(f.Criteria)
 }
 

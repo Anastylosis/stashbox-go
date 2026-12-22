@@ -79,7 +79,7 @@ func (f PerformerFilter) input() (map[string]any, error) {
 	q.boolean("is_favorite", f.IsFavorite)
 	q.str("performed_with", f.PerformedWith)
 	q.str("studio_id", f.StudioID)
-	q.sort(string(f.Sort), f.Direction)
+	q.sort(string(f.Sort), string(PerformerByCreated), f.Direction, Descending)
 	return q.input(f.Criteria)
 }
 

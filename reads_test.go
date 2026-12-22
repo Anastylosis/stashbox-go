@@ -57,16 +57,16 @@ func TestLookups(t *testing.T) {
 func TestSceneFilter(t *testing.T) {
 	no := false
 	for want, f := range map[string]SceneFilter{
-		`{"input":{"page":1}}`: {},
-		`{"input":{"direction":"ASC","page":1,"sort":"TITLE"}}`:                          {Sort: SceneByTitle, Direction: Ascending},
-		`{"input":{"page":1,"parentStudio":"n","title":"x"}}`:                            {Title: "x", NetworkID: "n"},
-		`{"input":{"page":1,"tags":{"modifier":"INCLUDES_ALL","value":["a","b"]}}}`:      {TagIDs: &IDFilter{MatchAll, []string{"a", "b", "a"}}},
-		`{"input":{"page":1,"studios":{"modifier":"INCLUDES","value":["a"]}}}`:           {StudioIDs: &IDFilter{IDs: []string{"a"}}},
-		`{"input":{"page":1,"studios":{"modifier":"IS_NULL","value":["` + noID + `"]}}}`: {HasStudio: &no},
-		`{"input":{"date":{"modifier":"GREATER_THAN","value":"2020-01-01"},"page":1}}`:   {ReleaseDate: &DateFilter{GreaterThan, "2020-01-01"}},
-		`{"input":{"date":{"modifier":"IS_NULL","value":""},"page":1}}`:                  {ReleaseDate: &DateFilter{Compare: IsNull}},
-		`{"input":{"fingerprints":{"modifier":"INCLUDES","value":["a1"]},"page":1}}`:     {Fingerprints: []string{"a1"}},
-		`{"input":{"page":1,"production_date":{"modifier":"EQUALS","value":"2020"}}}`:    {Criteria: map[string]any{"production_date": map[string]any{"modifier": "EQUALS", "value": "2020"}}},
+		`{"input":{"direction":"DESC","page":1,"sort":"DATE"}}`:                                                           {},
+		`{"input":{"direction":"ASC","page":1,"sort":"TITLE"}}`:                                                           {Sort: SceneByTitle, Direction: Ascending},
+		`{"input":{"direction":"DESC","page":1,"parentStudio":"n","sort":"DATE","title":"x"}}`:                            {Title: "x", NetworkID: "n"},
+		`{"input":{"direction":"DESC","page":1,"sort":"DATE","tags":{"modifier":"INCLUDES_ALL","value":["a","b"]}}}`:      {TagIDs: &IDFilter{MatchAll, []string{"a", "b", "a"}}},
+		`{"input":{"direction":"DESC","page":1,"sort":"DATE","studios":{"modifier":"INCLUDES","value":["a"]}}}`:           {StudioIDs: &IDFilter{IDs: []string{"a"}}},
+		`{"input":{"direction":"DESC","page":1,"sort":"DATE","studios":{"modifier":"IS_NULL","value":["` + noID + `"]}}}`: {HasStudio: &no},
+		`{"input":{"date":{"modifier":"GREATER_THAN","value":"2020-01-01"},"direction":"DESC","page":1,"sort":"DATE"}}`:   {ReleaseDate: &DateFilter{GreaterThan, "2020-01-01"}},
+		`{"input":{"date":{"modifier":"IS_NULL","value":""},"direction":"DESC","page":1,"sort":"DATE"}}`:                  {ReleaseDate: &DateFilter{Compare: IsNull}},
+		`{"input":{"direction":"DESC","fingerprints":{"modifier":"INCLUDES","value":["a1"]},"page":1,"sort":"DATE"}}`:     {Fingerprints: []string{"a1"}},
+		`{"input":{"direction":"DESC","page":1,"production_date":{"modifier":"EQUALS","value":"2020"},"sort":"DATE"}}`:    {Criteria: map[string]any{"production_date": map[string]any{"modifier": "EQUALS", "value": "2020"}}},
 	} {
 		s := newStub(t, `{"data":{"queryScenes":{"count":1,"scenes":[{"id":"1"}]}}}`)
 		if scenes, n, err := s.FindScenes(bg, f, 0, 0); err != nil || n != 1 || len(scenes) != 1 {
@@ -182,7 +182,7 @@ func TestAllWalksThePages(t *testing.T) {
 		}
 		return fmt.Sprintf(`{"data":{"queryTags":{"count":%d,"tags":[%s]}}}`, total, b.String())
 	}
-	s := newStub(t, page(0, 100, 150), page(99, 51, 150)) // t99 shifted onto page 2
+	s := newStub(t, page(0, 100, 100), page(99, 51, 51)) // t99 shifted onto page 2; the count is the page's
 	n := 0
 	for _, err := range s.AllTags(bg, TagFilter{}) {
 		if err != nil {
@@ -216,13 +216,13 @@ func TestOtherFiltersAndSearches(t *testing.T) {
 	if _, _, err := s.FindPerformers(bg, PerformerFilter{Age: &IntFilter{LessThan, 30}, IsFavorite: &yes, Gender: UnknownGender}, 2, 5); err != nil {
 		t.Error(err)
 	}
-	if want := `{"input":{"age":{"modifier":"LESS_THAN","value":30},"gender":"UNKNOWN","is_favorite":true,"page":2,"per_page":5}}`; s.vars(t) != want {
+	if want := `{"input":{"age":{"modifier":"LESS_THAN","value":30},"direction":"DESC","gender":"UNKNOWN","is_favorite":true,"page":2,"per_page":5,"sort":"CREATED_AT"}}`; s.vars(t) != want {
 		t.Errorf("sent %s", s.vars(t))
 	}
 	if _, _, err := s.FindStudios(bg, StudioFilter{ParentIDs: &IDFilter{MatchNone, []string{"a"}}}, 1, 0); err != nil {
 		t.Error(err)
 	}
-	if want := `{"input":{"page":1,"parent":{"modifier":"EXCLUDES","value":["a"]}}}`; s.vars(t) != want {
+	if want := `{"input":{"direction":"ASC","page":1,"parent":{"modifier":"EXCLUDES","value":["a"]},"sort":"NAME"}}`; s.vars(t) != want {
 		t.Errorf("sent %s", s.vars(t))
 	}
 	if scenes, n, err := s.SearchScenes(bg, "x", 0, 0); err != nil || n != 7 || len(scenes) != 1 || s.vars(t) != `{"page":1,"term":"x"}` {

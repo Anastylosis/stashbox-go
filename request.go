@@ -13,8 +13,12 @@ const allPageSize = 100
 
 // result runs a request and decodes data[name] into T.
 func result[T any](ctx context.Context, c *Client, what, query string, vars map[string]any, name string) (T, error) {
-	var zero, v T
 	data, err := c.Execute(ctx, query, vars)
+	return decodeResult[T](data, err, what, name)
+}
+
+func decodeResult[T any](data json.RawMessage, err error, what, name string) (T, error) {
+	var zero, v T
 	if err != nil {
 		return zero, fmt.Errorf("%s: %w", what, err)
 	}
@@ -60,10 +64,57 @@ func findPage[T any](ctx context.Context, c *Client, root, list, inputType, sele
 	return decodeList[T](root, list, r)
 }
 
+// mutate runs root(input: $input) { selection }.
+func mutate[T any](ctx context.Context, c *Client, root, inputType, selection string, input any) (T, error) {
+	return result[T](ctx, c, root, `mutation($input: `+inputType+`!) { `+root+`(input: $input) {`+selection+`} }`,
+		map[string]any{"input": input}, root)
+}
+
+// mutateRecord is mutate for a record the server may answer null for.
+func mutateRecord[T any](ctx context.Context, c *Client, root, inputType, selection string, input any) (*T, error) {
+	v, err := mutate[*T](ctx, c, root, inputType, selection, input)
+	if err == nil && v == nil {
+		return nil, fmt.Errorf("stashbox: %s: the server returned no record", root)
+	}
+	return v, err
+}
+
+// do runs a mutation that answers a Boolean. args is its parameter list, such
+// as "id: ID!", and vars holds each by name.
+func do(ctx context.Context, c *Client, root, args string, vars map[string]any) error {
+	var params, pass []string
+	for arg := range strings.SplitSeq(args, ", ") {
+		name, _, _ := strings.Cut(arg, ":")
+		params = append(params, "$"+arg)
+		pass = append(pass, name+": $"+name)
+	}
+	ok, err := result[bool](ctx, c, root,
+		`mutation(`+strings.Join(params, ", ")+`) { `+root+`(`+strings.Join(pass, ", ")+`) }`, vars, root)
+	if err == nil && !ok {
+		return fmt.Errorf("stashbox: %s: the server answered false", root)
+	}
+	return err
+}
+
+// doInput is do for a mutation taking one input object.
+func doInput(ctx context.Context, c *Client, root, inputType string, input any) error {
+	return do(ctx, c, root, "input: "+inputType+"!", map[string]any{"input": input})
+}
+
+// notBlank reports the first blank value of name, value pairs.
+func notBlank(what string, pairs ...string) error {
+	for i := 0; i < len(pairs); i += 2 {
+		if strings.TrimSpace(pairs[i+1]) == "" {
+			return fmt.Errorf("stashbox: %s: blank %s", what, pairs[i])
+		}
+	}
+	return nil
+}
+
 func decodeList[T any](what, list string, r map[string]json.RawMessage) ([]T, int, error) {
 	var count int
 	var items []T
-	if r["count"] == nil || r[list] == nil {
+	if r["count"] == nil || r[list] == nil || string(r[list]) == "null" {
 		return nil, 0, fmt.Errorf("%s: the response has no count or no %s", what, list)
 	}
 	if err := json.Unmarshal(r["count"], &count); err != nil {
@@ -76,12 +127,13 @@ func decodeList[T any](what, list string, r map[string]json.RawMessage) ([]T, in
 }
 
 // all walks find page by page to the end, skipping ids already seen
-// (records added meanwhile shift the pages).
+// (records added meanwhile shift the pages). It goes by the page's length, not
+// the count: some servers count only the page.
 func all[T any](id func(T) string, find func(page, perPage int) ([]T, int, error)) iter.Seq2[T, error] {
 	return func(yield func(T, error) bool) {
 		seen := map[string]bool{}
 		for page := 1; ; page++ {
-			items, total, err := find(page, allPageSize)
+			items, _, err := find(page, allPageSize)
 			if err != nil {
 				var zero T
 				yield(zero, err)
@@ -98,7 +150,7 @@ func all[T any](id func(T) string, find func(page, perPage int) ([]T, int, error
 					return
 				}
 			}
-			if len(items) == 0 || page*allPageSize >= total {
+			if len(items) < allPageSize {
 				return
 			}
 		}

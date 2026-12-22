@@ -37,7 +37,7 @@ func (f TagFilter) input() (map[string]any, error) {
 	q.str("name", f.Name)
 	q.str("names", f.NameOrAlias)
 	q.str("category_id", f.CategoryID)
-	q.sort(string(f.Sort), f.Direction)
+	q.sort(string(f.Sort), string(TagByName), f.Direction, Ascending)
 	return q.input(f.Criteria)
 }
 

@@ -121,11 +121,15 @@ func (c *Client) Execute(ctx context.Context, query string, variables map[string
 	if err != nil {
 		return nil, fmt.Errorf("stashbox: marshalling request: %w", err)
 	}
+	return c.post(ctx, "application/json", body)
+}
+
+func (c *Client) post(ctx context.Context, contentType string, body []byte) (json.RawMessage, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("stashbox: building request: %w", c.redact(err))
 	}
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("Accept", "application/json")
 	if c.apiKey != "" {
 		req.Header.Set("ApiKey", c.apiKey)

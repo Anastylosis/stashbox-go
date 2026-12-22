@@ -44,7 +44,7 @@ func (f StudioFilter) input() (map[string]any, error) {
 	q.ids("parent", f.ParentIDs, MatchAny, MatchNone)
 	q.boolean("has_parent", f.HasParent)
 	q.boolean("is_favorite", f.IsFavorite)
-	q.sort(string(f.Sort), f.Direction)
+	q.sort(string(f.Sort), string(StudioByName), f.Direction, Ascending)
 	return q.input(f.Criteria)
 }
 
