@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -77,7 +79,7 @@ func (t schemaCheckingTransport) RoundTrip(r *http.Request) (*http.Response, err
 		_ = r.Body.Close()
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		var req graphqlRequest
-		if json.Unmarshal(body, &req) == nil && !strings.Contains(req.Query, "notAField") {
+		if json.Unmarshal(operations(r.Header.Get("Content-Type"), body), &req) == nil && !strings.Contains(req.Query, "notAField") {
 			if msg := validateRequest(req.Query, req.Variables); msg != "" {
 				schemaMu.Lock()
 				schemaFailures[req.Query] = msg
@@ -86,6 +88,19 @@ func (t schemaCheckingTransport) RoundTrip(r *http.Request) (*http.Response, err
 		}
 	}
 	return t.next.RoundTrip(r)
+}
+
+// operations is the GraphQL request in body, taken out of an upload if need be.
+func operations(contentType string, body []byte) []byte {
+	kind, params, _ := mime.ParseMediaType(contentType)
+	if kind != "multipart/form-data" {
+		return body
+	}
+	form, err := multipart.NewReader(bytes.NewReader(body), params["boundary"]).ReadForm(1 << 20)
+	if err != nil {
+		return nil
+	}
+	return []byte(form.Value["operations"][0])
 }
 
 func validateRequest(query string, vars map[string]any) string {
@@ -134,6 +149,64 @@ var selections = []struct {
 	{"Site", siteFields, reflect.TypeFor[Site]()},
 	{"Version", versionFields, reflect.TypeFor[Version]()},
 	{"StashBoxConfig", configFields, reflect.TypeFor[Config]()},
+	{"Edit", editFields, reflect.TypeFor[Edit]()},
+	{"EditComment", editCommentFields, reflect.TypeFor[EditComment]()},
+	{"SceneEdit", sceneEditFields, reflect.TypeFor[SceneEdit]()},
+	{"PerformerEdit", performerEditFields, reflect.TypeFor[PerformerEdit]()},
+	{"StudioEdit", studioEditFields, reflect.TypeFor[StudioEdit]()},
+	{"TagEdit", tagEditFields, reflect.TypeFor[TagEdit]()},
+	{"Draft", draftFields, reflect.TypeFor[Draft]()},
+	{"SceneDraft", sceneDraftFields, reflect.TypeFor[SceneDraft]()},
+	{"PerformerDraft", performerDraftFields, reflect.TypeFor[PerformerDraft]()},
+	{"User", accountFields, reflect.TypeFor[Account]()},
+	{"Notification", notificationFields, reflect.TypeFor[Notification]()},
+	{"UnreadNotificationCount", unreadFields, reflect.TypeFor[UnreadCount]()},
+	{"ModAudit", auditFields, reflect.TypeFor[Audit]()},
+	{"FingerprintClustersResult", clusterFields, reflect.TypeFor[Clusters]()},
+	{"FingerprintSubmissionResult", submissionFields, reflect.TypeFor[SubmissionResult]()},
+	{"SiteFavicon", faviconFields, reflect.TypeFor[Favicon]()},
+}
+
+// unions are the types decoded by __typename into one Go type per member.
+var unions = map[reflect.Type]map[string]reflect.Type{
+	reflect.TypeFor[EditDetails](): {"SceneEdit": reflect.TypeFor[SceneEdit](), "PerformerEdit": reflect.TypeFor[PerformerEdit](),
+		"StudioEdit": reflect.TypeFor[StudioEdit](), "TagEdit": reflect.TypeFor[TagEdit]()},
+	reflect.TypeFor[DraftData](): {"SceneDraft": reflect.TypeFor[SceneDraft](), "PerformerDraft": reflect.TypeFor[PerformerDraft]()},
+}
+
+// flatten merges the fragments of a union into one list of fields.
+func flatten(set ast.SelectionSet) []*ast.Field {
+	var out []*ast.Field
+	seen := map[string]bool{}
+	for _, s := range set {
+		fields := []*ast.Field{}
+		switch s := s.(type) {
+		case *ast.Field:
+			fields = append(fields, s)
+		case *ast.InlineFragment:
+			fields = flatten(s.SelectionSet)
+		}
+		for _, f := range fields {
+			if !seen[f.Alias] {
+				seen[f.Alias] = true
+				out = append(out, f)
+			}
+		}
+	}
+	return out
+}
+
+func jsonFields(typ reflect.Type) map[string]reflect.Type {
+	fields := map[string]reflect.Type{}
+	for f := range typ.Fields() {
+		if f.Anonymous {
+			maps.Copy(fields, jsonFields(f.Type))
+			continue
+		}
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		fields[name] = f.Type
+	}
+	return fields
 }
 
 func parseSelection(t *testing.T, typ, selection string) ast.SelectionSet {
@@ -150,18 +223,25 @@ func checkSelection(t *testing.T, path string, set ast.SelectionSet, typ reflect
 	for typ.Kind() == reflect.Pointer || typ.Kind() == reflect.Slice {
 		typ = typ.Elem()
 	}
-	fields := map[string]reflect.Type{}
-	for f := range typ.Fields() {
-		fields[f.Tag.Get("json")] = f.Type
+	if typ == reflect.TypeFor[DraftEntity]() {
+		return // decoded by hand; see TestDrafts
 	}
-	for _, s := range set {
-		f := s.(*ast.Field)
-		goField, ok := fields[f.Name]
+	if members, ok := unions[typ]; ok {
+		for _, s := range set {
+			if f, ok := s.(*ast.InlineFragment); ok {
+				checkSelection(t, path+"."+f.TypeCondition, f.SelectionSet, members[f.TypeCondition])
+			}
+		}
+		return
+	}
+	fields := jsonFields(typ)
+	for _, f := range flatten(set) {
+		goField, ok := fields[f.Alias]
 		if !ok {
 			t.Errorf("%s.%s is selected but not decoded", path, f.Name)
 			continue
 		}
-		delete(fields, f.Name)
+		delete(fields, f.Alias)
 		if len(f.SelectionSet) > 0 {
 			checkSelection(t, path+"."+f.Name, f.SelectionSet, goField)
 		}
@@ -174,14 +254,33 @@ func checkSelection(t *testing.T, path string, set ast.SelectionSet, typ reflect
 // Every non-deprecated field of each object type is selected, or left out for
 // the reason given.
 func TestSelectionsCoverTheSchema(t *testing.T) {
+	const (
+		byTarget = "FindEdits with TargetID"
+		whole    = "the record's present list with the additions and removals applied"
+	)
 	excluded := map[string]string{
-		"Scene.edits":        "to come with the edits",
-		"Performer.edits":    "to come with the edits",
-		"Tag.edits":          "to come with the edits",
-		"Performer.scenes":   "FindScenes with PerformerIDs; this one stops at 10",
-		"Performer.studios":  "PerformerStudios",
-		"Studio.sub_studios": "FindStudios with ParentIDs",
-		"Studio.performers":  "FindPerformers with StudioID",
+		"SceneEdit.urls":          whole,
+		"SceneEdit.performers":    whole,
+		"SceneEdit.tags":          whole,
+		"SceneEdit.images":        whole,
+		"SceneEdit.fingerprints":  whole,
+		"PerformerEdit.aliases":   whole,
+		"PerformerEdit.urls":      whole,
+		"PerformerEdit.images":    whole,
+		"PerformerEdit.tattoos":   whole,
+		"PerformerEdit.piercings": whole,
+		"StudioEdit.urls":         whole,
+		"StudioEdit.images":       whole,
+		"TagEdit.aliases":         whole,
+		"EditComment.edit":        "the edit it is read from; notifications select it",
+		"User.api_key":            "a secret nobody should fetch by accident; RegenerateAPIKey returns one",
+		"Scene.edits":             byTarget,
+		"Performer.edits":         byTarget,
+		"Tag.edits":               byTarget,
+		"Performer.scenes":        "FindScenes with PerformerIDs; this one stops at 10",
+		"Performer.studios":       "PerformerStudios",
+		"Studio.sub_studios":      "FindStudios with ParentIDs",
+		"Studio.performers":       "FindPerformers with StudioID",
 	}
 	for _, c := range selections {
 		chosen := map[string]bool{}
@@ -216,6 +315,7 @@ func TestFiltersCoverTheSchema(t *testing.T) {
 		"PerformerQueryInput.tattoos":           ignored,
 		"PerformerQueryInput.piercings":         ignored,
 		"TagQueryInput.text":                    ignored,
+		"EditQueryInput.vote_count":             ignored,
 	}
 	yes := true
 	ids := &IDFilter{IDs: []string{"a"}}
@@ -232,6 +332,8 @@ func TestFiltersCoverTheSchema(t *testing.T) {
 			DeathDate: date, BirthYear: num, Age: num, Ethnicity: "ASIAN", Country: str, IsFavorite: &yes, PerformedWith: "x", StudioID: "x",
 			Sort: PerformerByName, Direction: Ascending}},
 		{"StudioQueryInput", StudioFilter{Name: "x", AnyName: "x", URL: "x", ParentIDs: ids, HasParent: &yes, IsFavorite: &yes, Sort: StudioByName, Direction: Ascending}},
+		{"EditQueryInput", EditFilter{UserID: "x", Status: EditPending, Operation: Create, Applied: &yes, TargetType: TargetScene, TargetID: "x",
+			Favorites: true, MyVote: NotVoted, Bot: &yes, NotMine: true, Sort: EditByClosed, Direction: Ascending}},
 		{"TagQueryInput", TagFilter{Name: "x", NameOrAlias: "x", CategoryID: "x", Sort: TagByName, Direction: Ascending}},
 	} {
 		in, err := c.filter.input()
@@ -248,12 +350,43 @@ func TestFiltersCoverTheSchema(t *testing.T) {
 	}
 }
 
+// The sort sent when a filter names none is the server's own default.
+func TestDefaultSorts(t *testing.T) {
+	for typ, filter := range map[string]interface {
+		input() (map[string]any, error)
+	}{"SceneQueryInput": SceneFilter{}, "PerformerQueryInput": PerformerFilter{}, "StudioQueryInput": StudioFilter{},
+		"TagQueryInput": TagFilter{}, "EditQueryInput": EditFilter{}} {
+		in, _ := filter.input()
+		for _, name := range []string{"sort", "direction"} {
+			if want := schema.Types[typ].Fields.ForName(name).DefaultValue.Raw; fmt.Sprint(in[name]) != want {
+				t.Errorf("%s.%s is %v, the server's default is %s", typ, name, in[name], want)
+			}
+		}
+	}
+}
+
+// Every type of a notification is told apart.
+func TestNotificationKindsMatchTheUnion(t *testing.T) {
+	union := schema.Types["NotificationData"].Types
+	for _, name := range union {
+		if notificationKinds[name] == "" {
+			t.Errorf("%s is not known", name)
+		}
+	}
+	if len(union) != len(notificationKinds) {
+		t.Errorf("%d kinds, the server has %d", len(notificationKinds), len(union))
+	}
+}
+
 // Each set of Go constants names exactly the values of the server's enum.
 func TestConstantsMatchTheEnums(t *testing.T) {
 	src := sources(t)
 	for goType, enum := range map[string]string{
 		"SceneSort": "SceneSortEnum", "PerformerSort": "PerformerSortEnum", "StudioSort": "StudioSortEnum", "TagSort": "TagSortEnum",
 		"Gender": "GenderFilterEnum", "Algorithm": "FingerprintAlgorithm", "Favorites": "FavoriteFilter", "Direction": "SortDirectionEnum",
+		"Operation": "OperationEnum", "EditStatus": "VoteStatusEnum", "TargetType": "TargetTypeEnum", "Vote": "VoteTypeEnum",
+		"EditSort": "EditSortEnum", "MyVote": "UserVotedFilterEnum", "Claim": "FingerprintSubmissionType", "EmailChange": "UserChangeEmailStatus",
+		"AuditAction": "ModAuditActionEnum", "NotificationType": "NotificationEnum",
 		"TagGroup": "TagGroupEnum", "SiteType": "ValidSiteTypeEnum", "Role": "RoleEnum",
 	} {
 		var got, want []string

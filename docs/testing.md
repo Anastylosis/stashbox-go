@@ -13,7 +13,8 @@ fails the run even though the stub would have answered. More tests compare the
 library with that schema:
 
 - every selected field has a place in its Go type, at every depth, and back;
-- every field and filter in the schema is used, or excluded with a reason;
+- every field, filter and input in the schema is used, or excluded with a
+  reason;
 - the constants are exactly the server's enum values;
 - the README's coverage numbers are right.
 
@@ -37,10 +38,16 @@ the image by digest.
 
 The rig holds a scene with every field filled, a sparse one, a deleted one, 240
 fillers for paging, a performer with another merged into it, a studio and its
-parent, and a second user who may only read.
+parent, and a second user who may only read. A Mailpit on
+`http://localhost:9995` catches the mail the server sends.
 
-The live suite (`-tags integration`) only reads, and depends on those records,
-so it skips unless `STASHBOX_RIG=1`. CI runs it with the same two commands.
+The live suite (`-tags integration`) depends on those records and writes to the
+server, so it skips unless `STASHBOX_RIG=1`. `integration_test.go` reads;
+`integration_writes_test.go` makes its own records and users and deletes them
+again, so the suite can be repeated. Edits and audit entries stay behind. After
+a failed run, start over with `dev/reset.sh`. CI runs the same two commands.
+
+It never runs against a public server.
 
 ## A new stash-box release
 

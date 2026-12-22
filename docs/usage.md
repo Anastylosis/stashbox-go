@@ -8,8 +8,8 @@ me, err := c.Me(ctx)
 ```
 
 The endpoint is the URL Stash calls a stash-box endpoint; `/graphql` is added
-when missing. The API key is on your user page on the server. Only `Config`
-works without one.
+when missing. The API key is on your user page on the server. Only `Config`,
+signing up and resetting a password work without one.
 
 The default HTTP client gives up after 30 seconds and never retries. Pass your
 own with `WithHTTPClient`. A public stash-box is a shared service: keep the
@@ -141,6 +141,157 @@ c := stashbox.NewClient(url, stashbox.WithAPIKey(key),
 Fields left out stay at their zero value, which looks like the server having no
 value. Keep `id`. Two uses: asking for less when walking many records, and
 servers that lack a field, which would otherwise refuse the whole query.
+
+## Submitting fingerprints
+
+```go
+err := c.SubmitFingerprint(ctx, sceneID, stashbox.FingerprintInput{
+    Hash:     stashbox.Hash{Algorithm: stashbox.OSHash, Value: oshash},
+    Duration: 1801,
+}, stashbox.Matches)
+```
+
+`ReportWrong` says the hash does not belong to the scene and `Withdraw` takes
+back either claim. `SubmitFingerprints` sends many, 1000 to a request, and
+answers for each one.
+
+- `SubmitFingerprint` succeeds for a scene the server does not have, and stores
+  nothing. `SubmitFingerprints` reports it.
+- A report counts only for a hash somebody submitted.
+- The duration is required: without one the server stores nothing.
+
+`MoveFingerprints` and `DeleteFingerprints` are for moderators and act on
+everybody's submissions. `FingerprintClusters` finds scenes with similar
+phashes.
+
+## Drafts
+
+A draft is an unfinished submission its owner completes on the website. It is
+what Stash sends.
+
+```go
+id, err := c.SubmitSceneDraft(ctx, stashbox.SceneDraftInput{
+    Title:      "Example",
+    Studio:     &stashbox.DraftRef{Name: "Example Studio"},
+    Performers: []stashbox.DraftRef{{Name: "Example Performer", ID: performerID}},
+    Image:      jpeg,
+})
+```
+
+- Drafts expire; `Expires` says when.
+- A studio id the server does not know makes the draft unreadable, and
+  `FindDrafts` fails until it is deleted. Give an id only when it came from this
+  server.
+- `DraftEntity.Known` tells a record the server found from a bare name.
+
+## Edits
+
+Users change records by proposing an edit, which others vote on.
+
+```go
+edit, err := c.SubmitSceneEdit(ctx,
+    stashbox.EditRequest{Operation: stashbox.Modify, TargetID: sceneID, Comment: "from the cover"},
+    &stashbox.SceneDetails{Title: new("Better Title"), Director: new("")})
+```
+
+In the details of an edit:
+
+- nil leaves a field alone;
+- a pointer to the zero value, such as `new("")`, clears it;
+- a list replaces the whole list, and an empty, non-nil one clears it.
+
+(`new("text")` takes Go 1.26.)
+
+| operation | target | details |
+|---|---|---|
+| `Create` | none | all of the new record |
+| `Modify` | the record | what changes |
+| `Merge` | the record to keep, with `MergeSourceIDs` | nil, or what changes too |
+| `Destroy` | the record | nil |
+
+`UpdateSceneEdit` and its siblings replace the *whole* proposal, so pass
+everything again; the votes so far are dropped.
+
+`FindEdits` filters by user, status, target and your own vote. An `Edit` has the
+new values in `Details` and the old in `OldDetails`; lists come as what was
+added and removed.
+
+**Check the status.** `ApproveEdit` and `VoteOnEdit` return no error when the
+edit was accepted but could not be applied. `Status` is then `EditFailed`, and a
+comment on the edit says why.
+
+Before proposing a new record, `FindExistingScenes` and
+`FindExistingPerformers` look for it among the records and the pending edits.
+
+## Changing records
+
+`CreateScene`, `UpdateScene`, `DeleteScene` and their siblings change records at
+once, without an edit or a vote, and take the MODIFY role.
+
+- **A direct update empties every list it is not given.** So a nil list is
+  refused: read the record first and pass its lists back. `UpdateTag` needs the
+  description too.
+- `UpdateScene` also replaces the fingerprints, and hands them all to you unless
+  `UserIDs` says whose they are.
+- An id or a gender cannot be cleared this way; use an edit.
+- **A direct delete is for good.** An edit with `Destroy` only marks the record
+  deleted.
+
+`UpdateSite` replaces the site: a field left empty is cleared. The two category
+updates change only what is set.
+
+## Pictures
+
+`CreateImage` uploads a picture of up to 10 MiB and returns the id to put in
+`ImageIDs`. `CreateImageFromURL` only records an address: the server does not
+fetch it.
+
+## Notifications
+
+`FindNotifications`, `UnreadNotifications`, `MarkNotificationRead` and
+`MarkAllNotificationsRead` are the bell on the website.
+`SetNotificationSubscriptions` replaces what you are told about; the server
+silently drops types your role does not allow.
+
+## Users
+
+`User` is what anyone may see. `Account` adds the email, roles and invites, and
+only its owner and admins can fetch one. The API key is not selected;
+`RegenerateAPIKey` makes a new one, and the old stops working.
+
+- `UpdateUser` always replaces the roles, so nil is refused.
+- `FindAccounts` can only filter by a part of the name or the email.
+- Asking to reset the password of an unknown address succeeds.
+- Invite codes from `CreateInviteCodes` work once unless `Uses` says otherwise.
+  The server takes a missing number as no limit, whatever its schema says;
+  `UnlimitedUses` asks for that.
+
+`FindAudits` is the log of what moderators did to edits and comments.
+
+## ThePornDB
+
+ThePornDB offers a part of this API. Checked in December 2026, reading only:
+
+- **Works:** `Me`, `FindScene`, `FindScenesByFingerprints`, `FindPerformer`,
+  `FindPerformers`, `FindStudio`, `FindTags`. The total that comes with a list
+  counts only the page.
+- **Fails there:** `FindScenes` (it answers with no list), `SearchPerformers`
+  (status 500).
+- **Not offered:** the other searches, sites, edits, `Version`, `Config`.
+- It has fingerprint submission, drafts and favorites; those are untested.
+
+Its fingerprints have no reports, so scenes need their own selection:
+
+```go
+c := stashbox.NewClient(url, stashbox.WithAPIKey(key), stashbox.WithSceneFields(`
+    id title details release_date production_date duration director code deleted created updated
+    urls { url site { id name } }
+    studio { id name parent { id name } }
+    tags { id name }
+    images { id url width height }
+    performers { as performer { id name disambiguation gender deleted } }
+    fingerprints { hash algorithm duration submissions user_submitted created updated }`))
+```
 
 ## Errors
 

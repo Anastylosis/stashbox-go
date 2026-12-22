@@ -31,16 +31,18 @@ matches, err := c.FindScenesByFingerprints(ctx, [][]stashbox.Hash{
 - **Batches and pages done for you**: lookups by id or fingerprint are split
   to fit the server's limit, and `AllScenes` and its siblings walk any result
   as a Go iterator.
+- **Writes that say what they lose.** stash-box answers yes to some calls it
+  drops, and empties what an update leaves out. Where that can be known
+  beforehand, the call is refused before anything is sent.
 
 ## What it covers
 
-Reading scenes, performers, studios, tags and sites: by id, by name, by
-fingerprint, by filter and by full-text search; the server's version and
-settings, and who the API key belongs to.
+The whole API: looking up and searching scenes, performers, studios, tags and
+sites; submitting fingerprints, drafts and edits; voting and commenting;
+notifications; and what moderators and admins do to records, users and invites.
 
-That is **23 of stash-box's 36 queries and 0 of its 65 mutations**, not
-counting deprecated ones. A test keeps that sentence true. Edits, drafts,
-fingerprint submissions, notifications and administration are still to come.
+That is **36 of stash-box's 36 queries and 65 of its 65 mutations**, not
+counting deprecated ones. A test keeps that sentence true.
 
 `Execute` runs any query with the same transport, auth and errors.
 
@@ -52,8 +54,8 @@ fingerprint submissions, notifications and administration are still to come.
 
 `TestedStashBoxVersion` holds the same. Servers that imitate stash-box's API
 may lack fields it selects, and GraphQL then refuses the whole query;
-`WithSceneFields` and its siblings replace the selection. See
-[docs/usage.md](docs/usage.md#choosing-the-fields).
+`WithSceneFields` and its siblings replace the selection. ThePornDB is one, and
+[docs/usage.md](docs/usage.md#theporndb) says what works there.
 
 ## Documentation
 

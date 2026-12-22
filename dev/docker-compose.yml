@@ -31,3 +31,8 @@ services:
       - "127.0.0.1:9996:9998"
     volumes:
       - ./_box-data:/root/.stash-box
+  # Catches the mail stash-box sends; v1.28.0.
+  mailpit:
+    image: axllent/mailpit@sha256:c076638db1e15662150be4fb62b8a6e96ef6ba5bde90c838a0239225854830f7
+    ports:
+      - "127.0.0.1:9995:8025"

@@ -27,7 +27,7 @@ RIG_PASSWORD=$(openssl rand -hex 16)
 export RIG_PASSWORD
 docker compose down -v --remove-orphans
 mkdir -p _box-data
-docker run --rm -v "$PWD/_box-data:/d" alpine sh -c 'rm -rf /d/* /d/.[!.]*'
+docker run --rm -v "$PWD/_box-data:/d" alpine sh -c 'rm -rf /d/* /d/.[!.]*; mkdir /d/favicons'
 cat > _box-data/stash-box-config.yml <<CONF
 host: 0.0.0.0
 port: 9998
@@ -39,6 +39,13 @@ vote_application_threshold: 1
 phash_distance: 4
 image_backend: file
 image_location: /root/.stash-box/images
+favicon_path: /root/.stash-box/favicons
+host_url: http://localhost:9996
+email_host: mailpit
+email_port: 1025
+email_from: box@rig.test
+email_tls_mode: none
+email_cooldown: 0
 CONF
 docker compose up -d --build
 
@@ -90,6 +97,7 @@ STASHBOX_URL=$GQL
 STASHBOX_API_KEY=$KEY
 STASHBOX_READER_KEY=$READER_KEY
 STASHBOX_RIG=1
+RIG_MAIL=http://localhost:9995
 RIG_USER=rigadmin
 RIG_PASSWORD=$RIG_PASSWORD
 RIG_SCENE=$SCENE

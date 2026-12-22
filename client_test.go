@@ -27,7 +27,8 @@ func newStub(t *testing.T, bodies ...string) *stub {
 	s := &stub{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req graphqlRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		body, _ := io.ReadAll(r.Body)
+		if err := json.Unmarshal(operations(r.Header.Get("Content-Type"), body), &req); err != nil {
 			t.Errorf("request body: %v", err)
 		}
 		s.asked = append(s.asked, req)
@@ -155,6 +156,31 @@ func TestSweepOfEveryMethod(t *testing.T) {
 		reflect.TypeFor[[][]Hash]():        [][]Hash{{{OSHash, "a"}}},
 		reflect.TypeFor[PerformerSearch](): PerformerSearch{Term: "x"},
 		reflect.TypeFor[map[string]any]():  map[string]any(nil),
+
+		reflect.TypeFor[[]Hash]():                  []Hash{{OSHash, "a"}},
+		reflect.TypeFor[FingerprintInput]():        FingerprintInput{Hash: Hash{OSHash, "a"}, Duration: 1},
+		reflect.TypeFor[[]FingerprintSubmission](): []FingerprintSubmission{{SceneID: "1", Hash: Hash{OSHash, "a"}, Duration: 1}},
+		reflect.TypeFor[SceneDetails]():            fullScene(),
+		reflect.TypeFor[PerformerDetails]():        fullPerformer(),
+		reflect.TypeFor[StudioDetails]():           fullStudio(),
+		reflect.TypeFor[TagDetails]():              fullTag(),
+		reflect.TypeFor[EditRequest]():             EditRequest{Operation: Modify, TargetID: "1"},
+		reflect.TypeFor[*SceneDetails]():           &SceneDetails{Title: new("x")},
+		reflect.TypeFor[*PerformerDetails]():       &PerformerDetails{Name: new("x")},
+		reflect.TypeFor[*StudioDetails]():          &StudioDetails{Name: new("x")},
+		reflect.TypeFor[*TagDetails]():             &TagDetails{Name: new("x")},
+		reflect.TypeFor[Vote]():                    VoteAccept,
+		reflect.TypeFor[EditAmendment]():           EditAmendment{Reason: "x", Fields: []string{"title"}},
+		reflect.TypeFor[PerformerDraftInput]():     PerformerDraftInput{Name: "x"},
+		reflect.TypeFor[ExistingSceneQuery]():      ExistingSceneQuery{Fingerprints: []Hash{{OSHash, "a"}}},
+		reflect.TypeFor[ExistingPerformerQuery]():  ExistingPerformerQuery{Name: "x"},
+		reflect.TypeFor[[]byte]():                  []byte("picture"),
+		reflect.TypeFor[SiteInput]():               SiteInput{Name: "x", ValidTypes: []SiteType{SiteForScenes}},
+		reflect.TypeFor[SiteCategoryInput]():       SiteCategoryInput{Name: "x"},
+		reflect.TypeFor[TagCategoryInput]():        TagCategoryInput{Name: "x", Group: TagGroupScene},
+		reflect.TypeFor[NewAccount]():              NewAccount{Name: "x", Email: "x@rig.test", Password: "x"},
+		reflect.TypeFor[AccountUpdate]():           AccountUpdate{Roles: []Role{RoleRead}},
+		reflect.TypeFor[Notification]():            Notification{Data: NotificationData{Kind: "UpdatedEdit", Edit: &EditRef{ID: "1"}}},
 	}
 	typ := reflect.TypeFor[*Client]()
 	for m := range typ.Methods() {
@@ -178,6 +204,9 @@ func TestSweepOfEveryMethod(t *testing.T) {
 				} else {
 					in = append(in, reflect.Zero(m.Type.In(i)))
 				}
+			}
+			if m.Name == "MoveFingerprints" {
+				in[3] = reflect.ValueOf("2") // two different scenes
 			}
 			call := m.Func.Call
 			if m.Type.IsVariadic() {
