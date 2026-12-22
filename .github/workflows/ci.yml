@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: Anastylosis/.github/.github/workflows/go-ci.yml@v1
+    permissions:
+      contents: read
+      checks: write
+      # Required unconditionally. The shared workflow's test job
+      # declares id-token: write for Codecov's OIDC auth, and a reusable
+      # workflow cannot request more than its caller grants — without this the
+      # run fails at startup, before a single step executes.
+      id-token: write
+    secrets: inherit
+    with:
+      binary-name: stashbox-go
+      main-package: .
+      check-tidy: true
+      # Before 1.0 a breaking change is reported, not refused.
+      api-compat: report
+      # go.mod's toolchain line builds the other jobs; this one checks the
+      # older go line it promises importers.
+      min-go: true
+      # Every test drives an httptest stub, so the suite has to pass with no
+      # outbound network. Anything reaching a real stash-box would be a bug.
+      offline-isolation: true
+      platform-tests: true
+      # Type-checks integration_test.go; the rig job below is where it runs.
+      vet-integration-tag: true
+
+  # The live suite against the dev rig, exactly as `dev/reset.sh &&
+  # dev/test.sh` runs it locally. See docs/testing.md.
+  rig:
+    name: Live suite on the dev rig
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Build the rig
+        run: dev/reset.sh
+      - name: Run the live suite
+        run: dev/test.sh -v
+      - name: Server logs
+        if: failure()
+        run: docker compose -f dev/docker-compose.yml logs
