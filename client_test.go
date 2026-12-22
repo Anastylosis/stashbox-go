@@ -1,0 +1,213 @@
+package stashbox
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+// stub answers every request with the bodies in turn, repeating the last, and
+// records what was asked.
+type stub struct {
+	*Client
+	asked []graphqlRequest
+}
+
+func newStub(t *testing.T, bodies ...string) *stub {
+	t.Helper()
+	s := &stub{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req graphqlRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Errorf("request body: %v", err)
+		}
+		s.asked = append(s.asked, req)
+		_, _ = io.WriteString(w, bodies[min(len(s.asked), len(bodies))-1])
+	}))
+	t.Cleanup(srv.Close)
+	s.Client = NewClient(srv.URL)
+	return s
+}
+
+func (s *stub) vars(t *testing.T) string {
+	t.Helper()
+	if len(s.asked) == 0 {
+		t.Fatal("nothing was sent")
+	}
+	b, _ := json.Marshal(s.asked[len(s.asked)-1].Variables)
+	return string(b)
+}
+
+func TestEndpoint(t *testing.T) {
+	for _, in := range []string{"https://box.test", "https://box.test/", "https://box.test/graphql", "https://box.test/graphql/"} {
+		if got := NewClient(in).Endpoint(); got != "https://box.test/graphql" {
+			t.Errorf("%s → %s", in, got)
+		}
+	}
+}
+
+func TestStatusErrors(t *testing.T) {
+	for _, c := range []struct {
+		status    int
+		body      string
+		is        error
+		retryable bool
+	}{
+		{401, "", ErrUnauthorized, false},
+		{403, "blocked", ErrForbidden, false},
+		{429, "slow down", ErrRateLimited, true},
+		{503, "", nil, true},
+		{500, "", nil, false},
+		{200, `{"errors":[{"message":"not authorized","path":["findScene"]}],"data":{"findScene":null}}`, ErrForbidden, false},
+		{200, `{"errors":[{"message":"other"}],"data":null}`, nil, false},
+		{422, `{"errors":[{"message":"Cannot query field"}],"data":null}`, nil, false},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Retry-After", "7")
+			w.WriteHeader(c.status)
+			_, _ = io.WriteString(w, c.body)
+		}))
+		_, _, err := NewClient(srv.URL).FindScene(context.Background(), "1")
+		srv.Close()
+		if err == nil {
+			t.Errorf("%d %s: no error", c.status, c.body)
+			continue
+		}
+		for _, s := range []error{ErrUnauthorized, ErrForbidden, ErrRateLimited} {
+			if errors.Is(err, s) != (c.is != nil && errors.Is(s, c.is)) {
+				t.Errorf("%d: errors.Is(%v, %v) = %v", c.status, err, s, errors.Is(err, s))
+			}
+		}
+		if IsRetryable(err) != c.retryable {
+			t.Errorf("%d: retryable = %v", c.status, !c.retryable)
+		}
+		var h *HTTPError
+		if errors.As(err, &h) && h.RetryAfter != 7*time.Second {
+			t.Errorf("%d: RetryAfter = %v", c.status, h.RetryAfter)
+		}
+	}
+	if IsRetryable(nil) || IsRetryable(context.Canceled) || !IsRetryable(context.DeadlineExceeded) {
+		t.Error("IsRetryable on nil or a context error")
+	}
+}
+
+// A redirect may not carry the key to another host or turn the POST into a GET.
+func TestRedirects(t *testing.T) {
+	var leaked atomic.Bool
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { leaked.Store(true) }))
+	defer other.Close()
+	for _, c := range []struct {
+		status int
+		to     string
+		ok     bool
+	}{{307, other.URL + "/graphql", false}, {302, "/moved", false}, {308, "/moved", true}} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/moved" {
+				_, _ = io.WriteString(w, `{"data":{"version":{"version":"v1"}}}`)
+				return
+			}
+			http.Redirect(w, r, c.to, c.status)
+		}))
+		_, err := NewClient(srv.URL, WithAPIKey("secret")).Version(context.Background())
+		srv.Close()
+		if (err == nil) != c.ok {
+			t.Errorf("%d to %s: %v", c.status, c.to, err)
+		}
+	}
+	if leaked.Load() {
+		t.Error("the request reached another host")
+	}
+}
+
+func TestResponseCap(t *testing.T) {
+	s := newStub(t, `{"data":{"version":{"version":"`+strings.Repeat("x", 100)+`"}}}`)
+	WithMaxResponseBytes(50)(s.Client)
+	if _, err := s.Version(context.Background()); err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+// Every method, found by reflection, reports a broken server and keeps the
+// API key out of the error.
+func TestSweepOfEveryMethod(t *testing.T) {
+	const key = "sweep-secret"
+	broken := map[string]func(http.ResponseWriter){
+		"graphql error": func(w http.ResponseWriter) { _, _ = io.WriteString(w, `{"errors":[{"message":"no `+key+`"}]}`) },
+		"http 500":      func(w http.ResponseWriter) { http.Error(w, "broke on "+key, http.StatusInternalServerError) },
+		"http 401":      func(w http.ResponseWriter) { http.Error(w, "bad "+key, http.StatusUnauthorized) },
+		"not json":      func(w http.ResponseWriter) { _, _ = io.WriteString(w, "<html>"+key) },
+		"no data":       func(w http.ResponseWriter) { _, _ = io.WriteString(w, `{}`) },
+		"empty data":    func(w http.ResponseWriter) { _, _ = io.WriteString(w, `{"data":{}}`) },
+	}
+	args := map[reflect.Type]any{
+		reflect.TypeFor[string]():          "1",
+		reflect.TypeFor[int]():             1,
+		reflect.TypeFor[[]string]():        []string{"1"},
+		reflect.TypeFor[[][]Hash]():        [][]Hash{{{OSHash, "a"}}},
+		reflect.TypeFor[PerformerSearch](): PerformerSearch{Term: "x"},
+		reflect.TypeFor[map[string]any]():  map[string]any(nil),
+	}
+	typ := reflect.TypeFor[*Client]()
+	for m := range typ.Methods() {
+		if m.Name == "Endpoint" {
+			continue
+		}
+		for name, answer := range broken {
+			if m.Name == "Execute" && name == "empty data" {
+				continue
+			}
+			var asked atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				asked.Add(1)
+				answer(w)
+			}))
+			c := NewClient(srv.URL, WithAPIKey(key), WithHTTPClient(srv.Client()))
+			in := []reflect.Value{reflect.ValueOf(c), reflect.ValueOf(context.Background())}
+			for i := 2; i < m.Type.NumIn(); i++ {
+				if v, ok := args[m.Type.In(i)]; ok {
+					in = append(in, reflect.ValueOf(v))
+				} else {
+					in = append(in, reflect.Zero(m.Type.In(i)))
+				}
+			}
+			call := m.Func.Call
+			if m.Type.IsVariadic() {
+				call = m.Func.CallSlice
+			}
+			out := call(in)
+			var err error
+			if last := out[len(out)-1]; last.Kind() == reflect.Func {
+				for _, e := range last.Seq2() {
+					err, _ = e.Interface().(error)
+				}
+			} else {
+				err, _ = last.Interface().(error)
+			}
+			srv.Close()
+			if asked.Load() == 0 {
+				t.Errorf("%s: refused its arguments, so nothing was tested: %v", m.Name, err)
+			} else if err == nil {
+				t.Errorf("%s: %s: no error", m.Name, name)
+			} else if strings.Contains(err.Error(), key) {
+				t.Errorf("%s: %s: the error holds the key: %v", m.Name, name, err)
+			}
+		}
+	}
+}
+
+func ids(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = fmt.Sprintf("id%d", i)
+	}
+	return out
+}
