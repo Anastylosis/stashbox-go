@@ -174,7 +174,7 @@ func TestSweepOfEveryMethod(t *testing.T) {
 		reflect.TypeFor[PerformerDraftInput]():     PerformerDraftInput{Name: "x"},
 		reflect.TypeFor[ExistingSceneQuery]():      ExistingSceneQuery{Fingerprints: []Hash{{OSHash, "a"}}},
 		reflect.TypeFor[ExistingPerformerQuery]():  ExistingPerformerQuery{Name: "x"},
-		reflect.TypeFor[[]byte]():                  []byte("picture"),
+		reflect.TypeFor[ImageInput]():              ImageInput{File: []byte("picture")},
 		reflect.TypeFor[SiteInput]():               SiteInput{Name: "x", ValidTypes: []SiteType{SiteForScenes}},
 		reflect.TypeFor[SiteCategoryInput]():       SiteCategoryInput{Name: "x"},
 		reflect.TypeFor[TagCategoryInput]():        TagCategoryInput{Name: "x", Group: TagGroupScene},

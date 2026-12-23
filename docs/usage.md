@@ -245,8 +245,8 @@ updates change only what is set.
 
 ## Pictures
 
-`CreateImage` uploads a picture of up to 10 MiB and returns the id to put in
-`ImageIDs`. `CreateImageFromURL` only records an address: the server does not
+`CreateImage` uploads a picture of up to 10 MiB, given as `File`, and returns the
+id to put in `ImageIDs`. Given a `URL` it only records the address: the server does not
 fetch it, and v0.10.3 holds one such picture at a time.
 
 ## Notifications

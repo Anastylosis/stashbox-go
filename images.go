@@ -13,28 +13,34 @@ import (
 // maxImage is the largest picture stash-box accepts.
 const maxImage = 10 << 20
 
-// CreateImage uploads a picture of at most 10 MiB, to use in an edit; it takes
-// the EDIT role. A picture the server already has keeps its id.
-func (c *Client) CreateImage(ctx context.Context, picture []byte) (*Image, error) {
-	if len(picture) == 0 {
-		return nil, errors.New("stashbox: imageCreate: no picture")
+// ImageInput is a picture to add; exactly one of the two is set.
+type ImageInput struct {
+	// File is a picture file of at most 10 MiB.
+	File []byte
+	// URL only records an address: the server neither fetches nor checks it, so
+	// the size stays unknown. stash-box v0.10.3 holds only one such picture at a
+	// time: the next one fails until the first is deleted.
+	URL string
+}
+
+// CreateImage adds a picture, to use in an edit; it takes the EDIT role. A file
+// the server already has keeps its id.
+func (c *Client) CreateImage(ctx context.Context, image ImageInput) (*Image, error) {
+	in := map[string]any{}
+	if image.URL != "" {
+		if err := notBlank("imageCreate", "URL", image.URL); err != nil {
+			return nil, err
+		}
+		in["url"] = image.URL
 	}
-	i, err := uploadInput[*Image](ctx, c, "imageCreate", "ImageCreateInput", imageFields, map[string]any{}, "file", picture)
+	if (image.URL == "") == (len(image.File) == 0) {
+		return nil, errors.New("stashbox: imageCreate: give either File or URL")
+	}
+	i, err := uploadInput[*Image](ctx, c, "imageCreate", "ImageCreateInput", imageFields, in, "file", image.File)
 	if err == nil && i == nil {
 		return nil, errors.New("stashbox: imageCreate: the server returned no image")
 	}
 	return i, err
-}
-
-// CreateImageFromURL records a picture by its address; it takes the EDIT role.
-// The server neither fetches nor checks it, so its size stays unknown.
-// stash-box v0.10.3 holds only one such picture at a time: the next one fails
-// until the first is deleted.
-func (c *Client) CreateImageFromURL(ctx context.Context, url string) (*Image, error) {
-	if err := notBlank("imageCreate", "url", url); err != nil {
-		return nil, err
-	}
-	return mutateRecord[Image](ctx, c, "imageCreate", "ImageCreateInput", imageFields, map[string]any{"url": url})
 }
 
 // DeleteImage removes a picture, which takes the MODIFY role.

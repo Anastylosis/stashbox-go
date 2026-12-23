@@ -287,7 +287,15 @@ func TestWritesRefused(t *testing.T) {
 		"too many tokens":    func(c *Client) error { _, err := c.GrantInviteTokens(bg, "1", 11); return err },
 		"negative tokens":    func(c *Client) error { _, err := c.RevokeInviteTokens(bg, "1", -1); return err },
 		"site for nothing":   func(c *Client) error { _, err := c.CreateSite(bg, SiteInput{Name: "x"}); return err },
-		"huge picture":       func(c *Client) error { _, err := c.CreateImage(bg, make([]byte, maxImage+1)); return err },
+		"no picture":         func(c *Client) error { _, err := c.CreateImage(bg, ImageInput{}); return err },
+		"a picture twice": func(c *Client) error {
+			_, err := c.CreateImage(bg, ImageInput{File: []byte("x"), URL: "x"})
+			return err
+		},
+		"huge picture": func(c *Client) error {
+			_, err := c.CreateImage(bg, ImageInput{File: make([]byte, maxImage+1)})
+			return err
+		},
 		"draft with a nameless tag": func(c *Client) error {
 			_, err := c.SubmitSceneDraft(bg, SceneDraftInput{Tags: []DraftRef{{ID: "1"}}})
 			return err

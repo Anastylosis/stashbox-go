@@ -68,13 +68,13 @@ func picture(t *testing.T, shade uint8) []byte {
 
 func TestLiveSceneWrites(t *testing.T) {
 	c := rig(t)
-	img, err := c.CreateImage(bg, picture(t, 1))
+	img, err := c.CreateImage(bg, ImageInput{File: picture(t, 1)})
 	check(t, err)
 	cleanup(t, "image", func() error { return c.DeleteImage(bg, img.ID) })
 	if img.Width != 32 || img.Height != 20 {
 		t.Errorf("image = %+v", img)
 	}
-	if again, err := c.CreateImage(bg, picture(t, 1)); err != nil || again.ID != img.ID {
+	if again, err := c.CreateImage(bg, ImageInput{File: picture(t, 1)}); err != nil || again.ID != img.ID {
 		t.Errorf("same picture again = %+v %v", again, err)
 	}
 	full := SceneDetails{Title: new("Write"), Details: new("d"), ReleaseDate: new("2020-05"), ProductionDate: new("2020"), StudioID: new(env("STUDIO")),
@@ -457,7 +457,7 @@ func TestLiveExisting(t *testing.T) {
 
 func TestLiveImageFromURL(t *testing.T) {
 	c := rig(t)
-	img, err := c.CreateImageFromURL(bg, "https://site.rig.test/picture.jpg")
+	img, err := c.CreateImage(bg, ImageInput{URL: "https://site.rig.test/picture.jpg"})
 	check(t, err)
 	if img.ID == "" || img.Width != 0 {
 		t.Errorf("image = %+v", img)
