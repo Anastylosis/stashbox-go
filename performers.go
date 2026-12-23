@@ -26,9 +26,6 @@ const (
 	PerformerByUpdated     PerformerSort = "UPDATED_AT"
 )
 
-// UnknownEthnicity finds performers without one, in [PerformerFilter].
-const UnknownEthnicity = "UNKNOWN"
-
 // PerformerFilter narrows a performer query; every field set must match. See
 // docs/usage.md#filters for what stash-box accepts but ignores.
 type PerformerFilter struct {
@@ -45,8 +42,7 @@ type PerformerFilter struct {
 	DeathDate *DateFilter
 	BirthYear *IntFilter
 	Age       *IntFilter
-	// Ethnicity is one of stash-box's names, such as "ASIAN", or UnknownEthnicity.
-	Ethnicity string
+	Ethnicity Ethnicity
 	// Country holds two-letter codes on most servers.
 	Country    *StringFilter
 	IsFavorite *bool
@@ -74,7 +70,7 @@ func (f PerformerFilter) input() (map[string]any, error) {
 	q.date("deathdate", f.DeathDate)
 	q.number("birth_year", f.BirthYear)
 	q.number("age", f.Age)
-	q.str("ethnicity", f.Ethnicity)
+	q.str("ethnicity", string(f.Ethnicity))
 	q.text("country", f.Country)
 	q.boolean("is_favorite", f.IsFavorite)
 	q.str("performed_with", f.PerformedWith)

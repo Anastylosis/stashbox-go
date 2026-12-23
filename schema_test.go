@@ -386,7 +386,8 @@ func TestConstantsMatchTheEnums(t *testing.T) {
 		"Gender": "GenderFilterEnum", "Algorithm": "FingerprintAlgorithm", "Favorites": "FavoriteFilter", "Direction": "SortDirectionEnum",
 		"Operation": "OperationEnum", "EditStatus": "VoteStatusEnum", "TargetType": "TargetTypeEnum", "Vote": "VoteTypeEnum",
 		"EditSort": "EditSortEnum", "MyVote": "UserVotedFilterEnum", "Claim": "FingerprintSubmissionType", "EmailChange": "UserChangeEmailStatus",
-		"AuditAction": "ModAuditActionEnum", "NotificationType": "NotificationEnum",
+		"AuditAction": "ModAuditActionEnum", "NotificationType": "NotificationEnum", "NotificationLevel": "NotificationLevel",
+		"Ethnicity": "EthnicityFilterEnum", "EyeColor": "EyeColorEnum", "HairColor": "HairColorEnum", "BreastType": "BreastTypeEnum",
 		"TagGroup": "TagGroupEnum", "SiteType": "ValidSiteTypeEnum", "Role": "RoleEnum",
 	} {
 		var got, want []string

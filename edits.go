@@ -211,16 +211,16 @@ type PerformerEdit struct {
 	Gender           Gender             `json:"gender"`
 	BirthDate        string             `json:"birthdate"`
 	DeathDate        string             `json:"deathdate"`
-	Ethnicity        string             `json:"ethnicity"`
+	Ethnicity        Ethnicity          `json:"ethnicity"`
 	Country          string             `json:"country"`
-	EyeColor         string             `json:"eye_color"`
-	HairColor        string             `json:"hair_color"`
+	EyeColor         EyeColor           `json:"eye_color"`
+	HairColor        HairColor          `json:"hair_color"`
 	Height           int                `json:"height"`
 	CupSize          string             `json:"cup_size"`
 	BandSize         int                `json:"band_size"`
 	WaistSize        int                `json:"waist_size"`
 	HipSize          int                `json:"hip_size"`
-	BreastType       string             `json:"breast_type"`
+	BreastType       BreastType         `json:"breast_type"`
 	CareerStartYear  int                `json:"career_start_year"`
 	CareerEndYear    int                `json:"career_end_year"`
 	AddedAliases     []string           `json:"added_aliases"`

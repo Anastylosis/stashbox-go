@@ -24,8 +24,8 @@ func fullScene() SceneDetails {
 func fullPerformer() PerformerDetails {
 	mods := []BodyModification{{"arm", "x"}}
 	return PerformerDetails{Name: new("x"), Disambiguation: new("x"), Gender: new(Male), BirthDate: new("2020-05-01"), DeathDate: new("2020"),
-		Ethnicity: new("ASIAN"), Country: new("PL"), EyeColor: new("BLUE"), HairColor: new("BLACK"), Height: new(1), CupSize: new("C"),
-		BandSize: new(1), WaistSize: new(1), HipSize: new(1), BreastType: new("NATURAL"), CareerStartYear: new(1), CareerEndYear: new(1),
+		Ethnicity: new(EthnicityAsian), Country: new("PL"), EyeColor: new(EyesBlue), HairColor: new(HairBlack), Height: new(1), CupSize: new("C"),
+		BandSize: new(1), WaistSize: new(1), HipSize: new(1), BreastType: new(BreastsNatural), CareerStartYear: new(1), CareerEndYear: new(1),
 		Aliases: []string{"a"}, URLs: []URLInput{{"u", "s"}}, Tattoos: mods, Piercings: mods, ImageIDs: []string{"i"}}
 }
 

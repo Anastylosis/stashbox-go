@@ -133,20 +133,20 @@ type Performer struct {
 	Gender         Gender   `json:"gender"`
 	URLs           []URL    `json:"urls"`
 	// BirthDate and DeathDate are "2020-05-01", "2020-05" or "2020".
-	BirthDate string `json:"birth_date"`
-	DeathDate string `json:"death_date"`
-	Age       int    `json:"age"`
-	Ethnicity string `json:"ethnicity"`
-	Country   string `json:"country"`
-	EyeColor  string `json:"eye_color"`
-	HairColor string `json:"hair_color"`
+	BirthDate string    `json:"birth_date"`
+	DeathDate string    `json:"death_date"`
+	Age       int       `json:"age"`
+	Ethnicity Ethnicity `json:"ethnicity"`
+	Country   string    `json:"country"`
+	EyeColor  EyeColor  `json:"eye_color"`
+	HairColor HairColor `json:"hair_color"`
 	// Height is in centimetres.
 	Height          int                `json:"height"`
 	CupSize         string             `json:"cup_size"`
 	BandSize        int                `json:"band_size"`
 	WaistSize       int                `json:"waist_size"`
 	HipSize         int                `json:"hip_size"`
-	BreastType      string             `json:"breast_type"`
+	BreastType      BreastType         `json:"breast_type"`
 	CareerStartYear int                `json:"career_start_year"`
 	CareerEndYear   int                `json:"career_end_year"`
 	Tattoos         []BodyModification `json:"tattoos"`
@@ -182,6 +182,63 @@ const (
 	NonBinary         Gender = "NON_BINARY"
 	// UnknownGender finds performers without one; for [PerformerFilter] only.
 	UnknownGender Gender = "UNKNOWN"
+)
+
+// Ethnicity is a performer's ethnicity, empty when unknown.
+type Ethnicity string
+
+// The ethnicities.
+const (
+	EthnicityCaucasian     Ethnicity = "CAUCASIAN"
+	EthnicityBlack         Ethnicity = "BLACK"
+	EthnicityAsian         Ethnicity = "ASIAN"
+	EthnicityIndian        Ethnicity = "INDIAN"
+	EthnicityLatin         Ethnicity = "LATIN"
+	EthnicityMiddleEastern Ethnicity = "MIDDLE_EASTERN"
+	EthnicityMixed         Ethnicity = "MIXED"
+	EthnicityOther         Ethnicity = "OTHER"
+	// UnknownEthnicity finds performers without one; for [PerformerFilter] only.
+	UnknownEthnicity Ethnicity = "UNKNOWN"
+)
+
+// EyeColor is the color of a performer's eyes, empty when unknown.
+type EyeColor string
+
+// The eye colors.
+const (
+	EyesBlue  EyeColor = "BLUE"
+	EyesBrown EyeColor = "BROWN"
+	EyesGrey  EyeColor = "GREY"
+	EyesGreen EyeColor = "GREEN"
+	EyesHazel EyeColor = "HAZEL"
+	EyesRed   EyeColor = "RED"
+)
+
+// HairColor is the color of a performer's hair, empty when unknown.
+type HairColor string
+
+// The hair colors.
+const (
+	HairBlonde   HairColor = "BLONDE"
+	HairBrunette HairColor = "BRUNETTE"
+	HairBlack    HairColor = "BLACK"
+	HairRed      HairColor = "RED"
+	HairAuburn   HairColor = "AUBURN"
+	HairGrey     HairColor = "GREY"
+	HairBald     HairColor = "BALD"
+	HairVarious  HairColor = "VARIOUS"
+	HairWhite    HairColor = "WHITE"
+	HairOther    HairColor = "OTHER"
+)
+
+// BreastType says whether breasts are natural, empty when unknown.
+type BreastType string
+
+// The breast types.
+const (
+	BreastsNatural       BreastType = "NATURAL"
+	BreastsFake          BreastType = "FAKE"
+	BreastsNotApplicable BreastType = "NA"
 )
 
 // PerformerFields is what performer queries select unless

@@ -12,19 +12,18 @@ type PerformerDetails struct {
 	// BirthDate and DeathDate are "2020-05-01", "2020-05" or "2020".
 	BirthDate *string
 	DeathDate *string
-	// Ethnicity, EyeColor, HairColor and BreastType are stash-box's enum
-	// values, such as "BLACK". Country is a two-letter code.
-	Ethnicity *string
+	Ethnicity *Ethnicity
+	// Country is a two-letter code.
 	Country   *string
-	EyeColor  *string
-	HairColor *string
+	EyeColor  *EyeColor
+	HairColor *HairColor
 	// Height is in centimetres.
 	Height          *int
 	CupSize         *string
 	BandSize        *int
 	WaistSize       *int
 	HipSize         *int
-	BreastType      *string
+	BreastType      *BreastType
 	CareerStartYear *int
 	CareerEndYear   *int
 
@@ -45,16 +44,16 @@ func (p PerformerDetails) input(mode writeMode) (map[string]any, error) {
 	d.ref("gender", deref(p.Gender))
 	d.date("birthdate", p.BirthDate)
 	d.date("deathdate", p.DeathDate)
-	d.ref("ethnicity", p.Ethnicity)
+	d.ref("ethnicity", deref(p.Ethnicity))
 	d.text("country", p.Country)
-	d.ref("eye_color", p.EyeColor)
-	d.ref("hair_color", p.HairColor)
+	d.ref("eye_color", deref(p.EyeColor))
+	d.ref("hair_color", deref(p.HairColor))
 	d.number("height", p.Height)
 	d.text("cup_size", p.CupSize)
 	d.number("band_size", p.BandSize)
 	d.number("waist_size", p.WaistSize)
 	d.number("hip_size", p.HipSize)
-	d.ref("breast_type", p.BreastType)
+	d.ref("breast_type", deref(p.BreastType))
 	d.number("career_start_year", p.CareerStartYear)
 	d.number("career_end_year", p.CareerEndYear)
 	putList(d, "aliases", p.Aliases)

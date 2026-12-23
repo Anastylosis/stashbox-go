@@ -29,12 +29,20 @@ const (
 
 // Notification tells the user that something happened.
 type Notification struct {
-	Created time.Time `json:"created"`
-	Read    bool      `json:"read"`
-	// Level is "NORMAL" or "URGENT".
-	Level string           `json:"level"`
-	Data  NotificationData `json:"data"`
+	Created time.Time         `json:"created"`
+	Read    bool              `json:"read"`
+	Level   NotificationLevel `json:"level"`
+	Data    NotificationData  `json:"data"`
 }
+
+// NotificationLevel is how pressing a notification is.
+type NotificationLevel string
+
+// The levels.
+const (
+	LevelNormal NotificationLevel = "NORMAL"
+	LevelUrgent NotificationLevel = "URGENT"
+)
 
 // NotificationData is what a [Notification] is about.
 type NotificationData struct {
