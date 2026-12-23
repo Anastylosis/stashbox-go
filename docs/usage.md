@@ -146,6 +146,9 @@ c := stashbox.NewClient(url, stashbox.WithAPIKey(key),
     stashbox.WithSceneFields(" id duration "))
 ```
 
+A wider selection does not widen the Go types: a scene's performers, studio and
+tags hold a few fields each, and `FindPerformer` or `Execute` gets the rest.
+
 Fields left out stay at their zero value, which looks like the server having no
 value. Keep `id`. Two uses: asking for less when walking many records, and
 servers that lack a field, which would otherwise refuse the whole query.

@@ -71,4 +71,4 @@ Before 1.0, and the Go API may still change between minor versions.
 ## License
 
 MIT — see [LICENSE](LICENSE). `testdata/schema/` is stash-box's own schema,
-MIT too, used only by the tests and not part of what `go get` downloads.
+MIT too; only the tests use it, and it is never compiled into your program.

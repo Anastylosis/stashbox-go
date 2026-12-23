@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -67,7 +68,9 @@ func TestStatusErrors(t *testing.T) {
 		{403, "blocked", ErrForbidden, false},
 		{429, "slow down", ErrRateLimited, true},
 		{429, `{"errors":[{"message":"slow down"}]}`, ErrRateLimited, true},
+		{502, "", nil, true},
 		{503, "", nil, true},
+		{504, "", nil, true},
 		{500, "", nil, false},
 		{200, `{"errors":[{"message":"not authorized","path":["findScene"]}],"data":{"findScene":null}}`, ErrForbidden, false},
 		{200, `{"errors":[{"message":"other"}],"data":null}`, nil, false},
@@ -101,8 +104,8 @@ func TestStatusErrors(t *testing.T) {
 			t.Errorf("%d: RetryAfter = %v", c.status, a.RetryAfter)
 		}
 	}
-	if IsRetryable(nil) || IsRetryable(context.Canceled) || !IsRetryable(context.DeadlineExceeded) {
-		t.Error("IsRetryable on nil or a context error")
+	if IsRetryable(nil) || IsRetryable(context.Canceled) || !IsRetryable(context.DeadlineExceeded) || !IsRetryable(os.ErrDeadlineExceeded) {
+		t.Error("IsRetryable on nil, a context error or a network timeout")
 	}
 }
 
@@ -155,6 +158,71 @@ func TestErrorDetailsHideTheKey(t *testing.T) {
 	var a *APIError
 	if !errors.As(err, &a) || a.Errors[0].Extensions == nil || strings.Contains(fmt.Sprintf("%v %+v", err, a.Errors), "s3cret") {
 		t.Errorf("%v %+v", err, a)
+	}
+}
+
+// Over https the key may not fall back to cleartext, and an upgrade to https
+// must stay on the host.
+func TestRedirectSchemes(t *testing.T) {
+	var got []string
+	next := ""
+	hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		got = append(got, r.URL.String()+" "+r.Header.Get("ApiKey"))
+		w := httptest.NewRecorder()
+		if next != "" {
+			http.Redirect(w, r, next, http.StatusPermanentRedirect)
+			next = ""
+		} else {
+			_, _ = io.WriteString(w, `{"data":{"version":{"version":"v1"}}}`)
+		}
+		return w.Result(), nil
+	})}
+	for _, c := range []struct {
+		from, to string
+		ok       bool
+	}{
+		{"https://a.test", "http://a.test/graphql", false},
+		{"http://a.test", "https://b.test/graphql", false},
+		{"http://a.test", "https://a.test/graphql", true},
+	} {
+		got, next = nil, c.to
+		_, err := NewClient(c.from, WithAPIKey("secret"), WithHTTPClient(hc)).Version(context.Background())
+		want := []string{c.from + "/graphql secret"}
+		if c.ok {
+			want = append(want, c.to+" secret")
+		}
+		if (err == nil) != c.ok || !c.ok && !errors.Is(err, ErrRedirect) || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s to %s: %v, asked %q", c.from, c.to, err, got)
+		}
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestErrorDetails(t *testing.T) {
+	if d := retryAfter(time.Now().Add(time.Hour).UTC().Format(http.TimeFormat)); d < 59*time.Minute || d > time.Hour {
+		t.Errorf("a date an hour away gives %v", d)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = io.WriteString(w, "a%2Fb "+strings.Repeat("x", 10*maxErrorBody))
+	}))
+	defer srv.Close()
+	_, err := NewClient(srv.URL, WithAPIKey("a/b")).Version(context.Background())
+	var h *HTTPError
+	if !errors.As(err, &h) || len(h.Body) != maxErrorBody || strings.Contains(h.Body, "a%2Fb") {
+		t.Errorf("err = %.80v", err)
+	}
+	slow := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		<-r.Context().Done()
+	}))
+	defer slow.Close()
+	_, err = NewClient(slow.URL, WithHTTPClient(&http.Client{Timeout: 20 * time.Millisecond})).Version(context.Background())
+	if !IsRetryable(err) {
+		t.Errorf("a timeout is not retryable: %v", err)
 	}
 }
 
@@ -243,7 +311,7 @@ func TestSweepOfEveryMethod(t *testing.T) {
 				asked.Add(1)
 				answer(w)
 			}))
-			c := NewClient(srv.URL, WithAPIKey(key), WithHTTPClient(srv.Client()))
+			c := NewClient(srv.URL, WithAPIKey(key))
 			in := []reflect.Value{reflect.ValueOf(c), reflect.ValueOf(context.Background())}
 			for i := 2; i < m.Type.NumIn(); i++ {
 				if v, ok := args[m.Type.In(i)]; ok {
@@ -251,6 +319,9 @@ func TestSweepOfEveryMethod(t *testing.T) {
 				} else {
 					in = append(in, reflect.Zero(m.Type.In(i)))
 				}
+			}
+			if m.Name == "Execute" {
+				in[2] = reflect.ValueOf("{ version { version } }")
 			}
 			if m.Name == "MoveFingerprints" {
 				in[3] = reflect.ValueOf("2") // two different scenes

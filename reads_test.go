@@ -268,6 +268,18 @@ func TestOtherFiltersAndSearches(t *testing.T) {
 	}
 }
 
+func TestReplacedSelections(t *testing.T) {
+	for want, o := range map[string]Option{"zzStudio": WithStudioFields(" zzStudio "), "zzPerformer": WithPerformerFields(" zzPerformer "), "zzTag": WithTagFields(" zzTag ")} {
+		c := NewClient("https://box.test", o)
+		got := map[string]string{"zzStudio": c.studioFields, "zzPerformer": c.performerFields, "zzTag": c.tagFields}
+		for name, selection := range got {
+			if (name == want) != (selection == " "+name+" ") {
+				t.Errorf("%s: %s selects %.40s", want, name, selection)
+			}
+		}
+	}
+}
+
 func TestReplacedSelection(t *testing.T) {
 	s := newStub(t, `{"data":{"s0":{"id":"1","duration":5}}}`)
 	WithSceneFields(" id duration ")(s.Client)

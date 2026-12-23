@@ -18,6 +18,9 @@ library with that schema:
 - the constants are exactly the server's enum values;
 - the README's coverage numbers are right.
 
+`TestSent` and `TestLookups` pin the exact variables of single calls, which the
+schema cannot tell: a swapped pair of ids is valid too.
+
 `TestSweepOfEveryMethod` finds the client's methods by reflection and checks
 that each reports a broken server and keeps the API key out of its error.
 
