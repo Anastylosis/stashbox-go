@@ -1,5 +1,16 @@
 # Using stashbox-go
 
+This guide goes by task and does not name every call:
+[pkg.go.dev](https://pkg.go.dev/github.com/Anastylosis/stashbox-go) does.
+
+**Reading** · [connecting](#connecting) · [looking things up](#looking-things-up) · [fingerprints](#fingerprints) · [filters](#filters) · [walking everything](#walking-everything) · [searching](#searching) · [choosing the fields](#choosing-the-fields)
+
+**Writing** · [submitting fingerprints](#submitting-fingerprints) · [drafts](#drafts) · [edits](#edits) · [changing records](#changing-records) · [pictures](#pictures)
+
+**The rest** · [notifications](#notifications) · [users](#users) · [ThePornDB](#theporndb) · [errors](#errors)
+
+---
+
 ## Connecting
 
 ```go

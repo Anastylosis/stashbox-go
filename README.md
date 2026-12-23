@@ -1,20 +1,59 @@
 # stashbox-go
 
+[![CI](https://github.com/Anastylosis/stashbox-go/actions/workflows/ci.yml/badge.svg)](https://github.com/Anastylosis/stashbox-go/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/Anastylosis/stashbox-go.svg)](https://pkg.go.dev/github.com/Anastylosis/stashbox-go)
+[![Go Report Card](https://goreportcard.com/badge/github.com/Anastylosis/stashbox-go)](https://goreportcard.com/report/github.com/Anastylosis/stashbox-go)
+
 A Go client for the GraphQL API of a [stash-box](https://github.com/stashapp/stash-box)
 server, the kind of shared metadata database StashDB runs on.
 
 To talk to a [Stash](https://stashapp.cc) server instead, see
 [stash-go](https://github.com/Anastylosis/stash-go).
 
-```go
-import "github.com/Anastylosis/stashbox-go"
+## Install
 
-c := stashbox.NewClient("https://box.example.test/graphql", stashbox.WithAPIKey(key))
-
-matches, err := c.FindScenesByFingerprints(ctx, [][]stashbox.Hash{
-    {{Algorithm: stashbox.OSHash, Value: "00000000000000a1"}},
-})
+```sh
+go get github.com/Anastylosis/stashbox-go
 ```
+
+It needs Go 1.26 or later. The package is called `stashbox`.
+
+## Quick start
+
+The API key is on your user page on the server.
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/Anastylosis/stashbox-go"
+)
+
+func main() {
+	ctx := context.Background()
+	c := stashbox.NewClient("https://box.example.test/graphql",
+		stashbox.WithAPIKey(os.Getenv("STASHBOX_API_KEY")), stashbox.WithUserAgent("example/1.0"))
+
+	// One entry per file, with every hash you have of it.
+	matches, err := c.FindScenesByFingerprints(ctx, [][]stashbox.Hash{
+		{{Algorithm: stashbox.OSHash, Value: "00000000000000a1"}},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, s := range matches[0] {
+		fmt.Println(s.ReleaseDate, s.Title)
+	}
+}
+```
+
+More [examples](https://pkg.go.dev/github.com/Anastylosis/stashbox-go#pkg-examples) are on
+pkg.go.dev, and [docs/usage.md](docs/usage.md) goes through the API by task.
 
 ## What it gives you
 
@@ -59,7 +98,9 @@ may lack fields it selects, and GraphQL then refuses the whole query;
 
 ## Documentation
 
-- [docs/usage.md](docs/usage.md) — the API, call by call
+- [docs/usage.md](docs/usage.md) — the API by task
+- [pkg.go.dev](https://pkg.go.dev/github.com/Anastylosis/stashbox-go) — every call and type
+- [CHANGELOG.md](CHANGELOG.md) — what changed in each release
 - [docs/design.md](docs/design.md) — why it is shaped this way
 - [docs/testing.md](docs/testing.md) — how the tests check it against the real thing
 - [CONTRIBUTING.md](CONTRIBUTING.md) — adding to it, and cutting a release
