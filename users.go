@@ -87,23 +87,28 @@ func (c *Client) FindAccount(ctx context.Context, id string) (account *Account, 
 	return findOne[Account](ctx, c, "findUser", "id", "ID", accountFields, id)
 }
 
-// FindAccounts returns one page of the users, by name, and how many there are
-// in all; admins only. nameOrEmail matches a part of either, empty everyone:
-// stash-box ignores every other filter. page counts from 1; perPage 0 means 25.
-func (c *Client) FindAccounts(ctx context.Context, nameOrEmail string, page, perPage int) ([]Account, int, error) {
+// AccountFilter narrows a user query. stash-box ignores every other filter.
+type AccountFilter struct {
+	// NameOrEmail matches a part of either.
+	NameOrEmail string
+}
+
+// FindAccounts returns one page of the users matching filter, by name, and how
+// many match in all; admins only. page counts from 1; perPage 0 means 25.
+func (c *Client) FindAccounts(ctx context.Context, filter AccountFilter, page, perPage int) ([]Account, int, error) {
 	q := newCriteria()
-	q.str("name", nameOrEmail)
+	q.str("name", filter.NameOrEmail)
 	if q.err != nil {
 		return nil, 0, q.err
 	}
 	return findPage[Account](ctx, c, "queryUsers", "users", "UserQueryInput", accountFields, q.m, page, perPage)
 }
 
-// AllAccounts walks every user [Client.FindAccounts] would find, 100 to a
-// request. It ends after the first error.
-func (c *Client) AllAccounts(ctx context.Context, nameOrEmail string) iter.Seq2[Account, error] {
+// AllAccounts walks every user matching filter, 100 to a request. It ends after
+// the first error.
+func (c *Client) AllAccounts(ctx context.Context, filter AccountFilter) iter.Seq2[Account, error] {
 	return all(func(a Account) string { return a.ID }, func(page, perPage int) ([]Account, int, error) {
-		return c.FindAccounts(ctx, nameOrEmail, page, perPage)
+		return c.FindAccounts(ctx, filter, page, perPage)
 	})
 }
 

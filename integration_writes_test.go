@@ -513,11 +513,11 @@ func TestLiveUsers(t *testing.T) {
 	if _, _, err = user.FindAccount(bg, me.ID); !errors.Is(err, ErrForbidden) {
 		t.Errorf("someone else's account: %v", err)
 	}
-	if _, n, err := admin.FindAccounts(bg, "riguser@rig", 1, 5); err != nil || n != 1 {
+	if _, n, err := admin.FindAccounts(bg, AccountFilter{NameOrEmail: "riguser@rig"}, 1, 5); err != nil || n != 1 {
 		t.Errorf("by email: %d %v", n, err)
 	}
 	n := 0
-	for _, err := range admin.AllAccounts(bg, "") {
+	for _, err := range admin.AllAccounts(bg, AccountFilter{}) {
 		check(t, err)
 		n++
 	}
@@ -627,7 +627,7 @@ func TestLiveNotifications(t *testing.T) {
 	var list []Notification
 	for range 50 {
 		var n int
-		if list, n, err = user.FindNotifications(bg, "", true, 1, 10); err != nil || n > 0 {
+		if list, n, err = user.FindNotifications(bg, NotificationFilter{UnreadOnly: true}, 1, 10); err != nil || n > 0 {
 			break
 		}
 		time.Sleep(100 * time.Millisecond)
@@ -643,7 +643,7 @@ func TestLiveNotifications(t *testing.T) {
 	if n, err := user.UnreadNotifications(bg); err != nil || n.Total != 0 {
 		t.Errorf("unread = %+v %v", n, err)
 	}
-	if list, n, err := user.FindNotifications(bg, NotifyCommentOwnEdit, false, 1, 10); err != nil || n != 1 || !list[0].Read {
+	if list, n, err := user.FindNotifications(bg, NotificationFilter{Type: NotifyCommentOwnEdit}, 1, 10); err != nil || n != 1 || !list[0].Read {
 		t.Errorf("read ones = %+v %v", list, err)
 	}
 
@@ -652,7 +652,7 @@ func TestLiveNotifications(t *testing.T) {
 	to := newScene(t, admin, SceneDetails{Title: new("Notify To")})
 	check(t, admin.MoveFingerprints(bg, s.ID, to.ID, []Hash{moved}))
 	for range 30 {
-		if list, _, err = user.FindNotifications(bg, NotifyFingerprintMoved, true, 1, 10); err != nil || len(list) > 0 {
+		if list, _, err = user.FindNotifications(bg, NotificationFilter{Type: NotifyFingerprintMoved, UnreadOnly: true}, 1, 10); err != nil || len(list) > 0 {
 			break
 		}
 		time.Sleep(100 * time.Millisecond)

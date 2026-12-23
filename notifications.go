@@ -117,13 +117,19 @@ func (n Notification) targetID() string {
 	return ""
 }
 
-// FindNotifications returns one page of the user's notifications, newest
-// first, and how many there are in all. An empty kind means every type. page
-// counts from 1; perPage 0 means 25.
-func (c *Client) FindNotifications(ctx context.Context, kind NotificationType, unreadOnly bool, page, perPage int) ([]Notification, int, error) {
-	in := map[string]any{"unread_only": unreadOnly}
-	if kind != "" {
-		in["type"] = kind
+// NotificationFilter narrows a notification query.
+type NotificationFilter struct {
+	Type       NotificationType
+	UnreadOnly bool
+}
+
+// FindNotifications returns one page of the user's notifications matching
+// filter, newest first, and how many match in all. page counts from 1; perPage 0
+// means 25.
+func (c *Client) FindNotifications(ctx context.Context, filter NotificationFilter, page, perPage int) ([]Notification, int, error) {
+	in := map[string]any{"unread_only": filter.UnreadOnly}
+	if filter.Type != "" {
+		in["type"] = filter.Type
 	}
 	return findPage[Notification](ctx, c, "queryNotifications", "notifications", "QueryNotificationsInput", notificationFields, in, page, perPage)
 }
