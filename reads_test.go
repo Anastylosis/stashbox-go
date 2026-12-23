@@ -195,6 +195,28 @@ func TestAllWalksThePages(t *testing.T) {
 	if want := `{"input":{"direction":"ASC","page":2,"per_page":100,"sort":"CREATED_AT"}}`; s.vars(t) != want {
 		t.Errorf("sent %s", s.vars(t))
 	}
+	// A server that caps the page below what was asked for.
+	s = newStub(t, page(0, 40, 90), page(40, 40, 90), page(80, 10, 90))
+	n = 0
+	for _, err := range s.AllTags(bg, TagFilter{}) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		n++
+	}
+	if n != 90 || len(s.asked) != 3 {
+		t.Errorf("capped pages: %d tags in %d requests", n, len(s.asked))
+	}
+	// Records deleted meanwhile leave the count too high: an empty page ends it.
+	s = newStub(t, page(0, 40, 90), page(0, 0, 90))
+	for _, err := range s.AllTags(bg, TagFilter{}) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(s.asked) != 2 {
+		t.Errorf("an empty page did not end the walk: %d requests", len(s.asked))
+	}
 	s = newStub(t, page(0, 100, 500))
 	for _, err := range s.AllTags(bg, TagFilter{Name: "x"}) {
 		if err != nil {

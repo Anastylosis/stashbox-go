@@ -38,8 +38,8 @@ the README's table and in `TestedStashBoxVersion`.
 
 Other software offers the same API with gaps. That is what the replaceable
 selections are for. Two rules exist for them: sort and direction are always
-sent, since ThePornDB requires both, and a walk ends at the first short page
-rather than trusting the count.
+sent, since ThePornDB requires both, and a walk trusts neither a short page nor
+the count alone, since some servers cap the page and others count only the page.
 
 ## Iterators rather than whole lists
 

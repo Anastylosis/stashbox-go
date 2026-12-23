@@ -127,13 +127,13 @@ func decodeList[T any](what, list string, r map[string]json.RawMessage) ([]T, in
 }
 
 // all walks find page by page to the end, skipping ids already seen
-// (records added meanwhile shift the pages). It goes by the page's length, not
-// the count: some servers count only the page.
+// (records added meanwhile shift the pages). Neither a short page nor the count
+// is enough to stop at: some servers cap the page, others count only the page.
 func all[T any](id func(T) string, find func(page, perPage int) ([]T, int, error)) iter.Seq2[T, error] {
 	return func(yield func(T, error) bool) {
-		seen := map[string]bool{}
+		seen, fetched := map[string]bool{}, 0
 		for page := 1; ; page++ {
-			items, _, err := find(page, allPageSize)
+			items, count, err := find(page, allPageSize)
 			if err != nil {
 				var zero T
 				yield(zero, err)
@@ -150,7 +150,8 @@ func all[T any](id func(T) string, find func(page, perPage int) ([]T, int, error
 					return
 				}
 			}
-			if len(items) < allPageSize {
+			fetched += len(items)
+			if len(items) == 0 || len(items) < allPageSize && fetched >= count {
 				return
 			}
 		}
