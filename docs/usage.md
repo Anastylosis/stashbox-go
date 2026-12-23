@@ -107,7 +107,9 @@ for scene, err := range c.AllScenes(ctx, filter) {
 
 Requests are made as the loop goes, 100 records each, and stop when it does.
 Unless the filter sorts, the oldest records come first, so ones added meanwhile
-land at the end. A record that moved between pages is returned once; one
+land at the end. Sorting by anything many records share, such as a birth date
+or a title, is less safe: stash-box does not fix the order among equals, so one
+could be missed between two pages. A record that moved between pages is returned once; one
 deleted meanwhile can make another slip past unseen.
 
 An unfiltered walk of a large public server is thousands of requests.
@@ -128,9 +130,10 @@ found, err := c.SearchScenes(ctx, stashbox.SceneSearch{Term: "example title", Pe
 - Performers are found by name, disambiguation and alias, studios and tags by
   name and alias.
 
-A term that is an id looks that record up instead, deleted or not, and so does
-a link for scenes and performers. The server then ignores the page and the
-gender: asking for page 2 returns the same record again.
+A term that is an id looks that record up instead, deleted or not. So does a
+link for scenes and performers, except that deleted scenes are left out and
+`Count` for scenes is only what was returned: set `PerPage` high enough. The
+server then ignores the page and the gender: page 2 is page 1 again.
 
 ## Choosing the fields
 

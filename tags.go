@@ -18,7 +18,8 @@ const (
 // TagFilter narrows a tag query; every field set must match. See
 // docs/usage.md#filters for what stash-box accepts but ignores.
 type TagFilter struct {
-	// Name matches a part of the name, ignoring case.
+	// Name matches a part of the name, ignoring case. For a tag's id the server
+	// returns that tag and ignores the rest of the filter.
 	Name string
 	// NameOrAlias matches a part of either.
 	NameOrAlias string

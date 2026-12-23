@@ -92,6 +92,7 @@ func TestFiltersRefused(t *testing.T) {
 		"blank date":          {ReleaseDate: &DateFilter{}},
 		"text greater than":   {Code: &StringFilter{GreaterThan, "a"}},
 		"date contains":       {ReleaseDate: &DateFilter{Contains, "2020"}},
+		"trending upwards":    {Sort: SceneByTrending, Direction: Ascending},
 		"page through extras": {Criteria: map[string]any{"page": 3}},
 	} {
 		s := newStub(t, `{}`)
@@ -216,6 +217,15 @@ func TestAllWalksThePages(t *testing.T) {
 	}
 	if len(s.asked) != 2 {
 		t.Errorf("an empty page did not end the walk: %d requests", len(s.asked))
+	}
+	// A server that ignores the page must not keep the walk going for ever.
+	s = newStub(t, page(0, 100, 500))
+	var last error
+	for _, err := range s.AllTags(bg, TagFilter{}) {
+		last = err
+	}
+	if last == nil || len(s.asked) != 2 {
+		t.Errorf("repeated pages: %v after %d requests", last, len(s.asked))
 	}
 	s = newStub(t, page(0, 100, 500))
 	for _, err := range s.AllTags(bg, TagFilter{Name: "x"}) {

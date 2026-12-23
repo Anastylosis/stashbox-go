@@ -139,6 +139,7 @@ func all[T any](id func(T) string, find func(page, perPage int) ([]T, int, error
 				yield(zero, err)
 				return
 			}
+			fresh := false
 			for _, item := range items {
 				if k := id(item); k != "" {
 					if seen[k] {
@@ -146,12 +147,18 @@ func all[T any](id func(T) string, find func(page, perPage int) ([]T, int, error
 					}
 					seen[k] = true
 				}
+				fresh = true
 				if !yield(item, nil) {
 					return
 				}
 			}
 			fetched += len(items)
 			if len(items) == 0 || len(items) < allPageSize && fetched >= count {
+				return
+			}
+			if !fresh && len(items) >= allPageSize {
+				var zero T
+				yield(zero, fmt.Errorf("stashbox: page %d only repeats earlier ones; the server seems to ignore the page", page))
 				return
 			}
 		}

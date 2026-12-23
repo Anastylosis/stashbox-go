@@ -17,7 +17,9 @@ const sceneBatch = 40
 // SceneSort orders scenes.
 type SceneSort string
 
-// The scene orders. SceneByTrending leaves out scenes that are not trending.
+// The scene orders. SceneByTrending leaves out scenes that are
+// not trending, is always descending, and may give a page fewer than asked for
+// with more to come.
 const (
 	SceneByTitle      SceneSort = "TITLE"
 	SceneByDate       SceneSort = "DATE"
@@ -105,6 +107,9 @@ func (f SceneFilter) input() (map[string]any, error) {
 	q.str("favorites", string(f.Favorites))
 	if f.SubmittedByMe {
 		q.m["has_fingerprint_submissions"] = true
+	}
+	if f.Sort == SceneByTrending && f.Direction == Ascending {
+		q.fail("SceneByTrending cannot be ascending: stash-box ignores that")
 	}
 	q.sort(string(f.Sort), string(SceneByDate), f.Direction, Descending)
 	return q.input(f.Criteria)
@@ -237,7 +242,7 @@ func checkHash(h string) error {
 // SceneSearch is a full-text scene search.
 type SceneSearch struct {
 	// Term matches titles, codes, dates, performers and studios. An id or a link
-	// looks that up instead, always as a single page.
+	// looks that up instead, always as page 1.
 	Term string
 	// Page counts from 1; PerPage 0 means 10.
 	Page, PerPage int
@@ -246,7 +251,7 @@ type SceneSearch struct {
 // SceneSearchResult is one page of a [SceneSearch], best match first.
 type SceneSearchResult struct {
 	Scenes []Scene
-	// Count is the number of matches in all.
+	// Count is the number of matches in all; for a link, only of those returned.
 	Count int
 }
 
