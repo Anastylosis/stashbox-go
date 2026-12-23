@@ -157,7 +157,7 @@ func (c *Client) post(ctx context.Context, contentType string, body []byte) (jso
 		return nil, fmt.Errorf("stashbox: parsing response: %w", err)
 	}
 	if len(r.Errors) > 0 {
-		return nil, c.apiError(r.Errors, resp.StatusCode)
+		return nil, c.apiError(r.Errors, resp)
 	}
 	if len(r.Data) == 0 || string(r.Data) == "null" {
 		return nil, errors.New("stashbox: the response has no data")
@@ -170,7 +170,7 @@ func (c *Client) post(ctx context.Context, contentType string, body []byte) (jso
 func (c *Client) statusError(resp *http.Response, raw []byte) error {
 	var r graphqlResponse
 	if json.Unmarshal(raw, &r) == nil && len(r.Errors) > 0 {
-		return c.apiError(r.Errors, resp.StatusCode)
+		return c.apiError(r.Errors, resp)
 	}
 	body := c.redactString(strings.TrimSpace(string(raw)))
 	if len(body) > maxErrorBody {
@@ -184,8 +184,6 @@ func (c *Client) statusError(resp *http.Response, raw []byte) error {
 	}
 }
 
-var errRedirect = errors.New("refusing a redirect that changes the host, the method or https; use the final URL as the endpoint")
-
 // httpClient is the caller's HTTP client with redirects held to the same host,
 // method and scheme: net/http would carry the ApiKey header to another host,
 // and turns a POST into a GET on a 301, 302 or 303.
@@ -196,7 +194,7 @@ func (c *Client) httpClient() *http.Client {
 		first := via[0]
 		if !strings.EqualFold(req.URL.Host, first.URL.Host) && !upgrade(first, req) ||
 			req.Method != first.Method || first.URL.Scheme == "https" && req.URL.Scheme != "https" {
-			return errRedirect
+			return ErrRedirect
 		}
 		if next != nil {
 			return next(req, via)

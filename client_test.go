@@ -66,6 +66,7 @@ func TestStatusErrors(t *testing.T) {
 		{401, "", ErrUnauthorized, false},
 		{403, "blocked", ErrForbidden, false},
 		{429, "slow down", ErrRateLimited, true},
+		{429, `{"errors":[{"message":"slow down"}]}`, ErrRateLimited, true},
 		{503, "", nil, true},
 		{500, "", nil, false},
 		{200, `{"errors":[{"message":"not authorized","path":["findScene"]}],"data":{"findScene":null}}`, ErrForbidden, false},
@@ -95,6 +96,10 @@ func TestStatusErrors(t *testing.T) {
 		if errors.As(err, &h) && h.RetryAfter != 7*time.Second {
 			t.Errorf("%d: RetryAfter = %v", c.status, h.RetryAfter)
 		}
+		var a *APIError
+		if errors.As(err, &a) && a.RetryAfter != 7*time.Second {
+			t.Errorf("%d: RetryAfter = %v", c.status, a.RetryAfter)
+		}
 	}
 	if IsRetryable(nil) || IsRetryable(context.Canceled) || !IsRetryable(context.DeadlineExceeded) {
 		t.Error("IsRetryable on nil or a context error")
@@ -123,9 +128,33 @@ func TestRedirects(t *testing.T) {
 		if (err == nil) != c.ok {
 			t.Errorf("%d to %s: %v", c.status, c.to, err)
 		}
+		if !c.ok && !errors.Is(err, ErrRedirect) {
+			t.Errorf("%d to %s: not an ErrRedirect: %v", c.status, c.to, err)
+		}
 	}
 	if leaked.Load() {
 		t.Error("the request reached another host")
+	}
+}
+
+// A caller's client that hands redirects back gets the same error.
+func TestRedirectHandedBack(t *testing.T) {
+	srv := httptest.NewServer(http.RedirectHandler("/moved", http.StatusTemporaryRedirect))
+	defer srv.Close()
+	hc := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if _, err := NewClient(srv.URL, WithHTTPClient(hc)).Version(context.Background()); !errors.Is(err, ErrRedirect) {
+		t.Errorf("err = %v", err)
+	}
+}
+
+// The key is scrubbed from every part of a GraphQL error.
+func TestErrorDetailsHideTheKey(t *testing.T) {
+	s := newStub(t, `{"errors":[{"message":"bad s3cret","path":["a","s3cret",1],"extensions":{"x":{"y":["s3cret"]}}}]}`)
+	WithAPIKey("s3cret")(s.Client)
+	_, err := s.Version(context.Background())
+	var a *APIError
+	if !errors.As(err, &a) || a.Errors[0].Extensions == nil || strings.Contains(fmt.Sprintf("%v %+v", err, a.Errors), "s3cret") {
+		t.Errorf("%v %+v", err, a)
 	}
 }
 

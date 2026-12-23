@@ -17,8 +17,11 @@ var (
 	ErrUnauthorized = errors.New("stashbox: the API key was rejected")
 	// ErrForbidden: the call needs a role the user lacks, or an API key.
 	ErrForbidden = errors.New("stashbox: not allowed for this user")
-	// ErrRateLimited: too many requests; see HTTPError.RetryAfter.
+	// ErrRateLimited: too many requests; see RetryAfter on either error.
 	ErrRateLimited = errors.New("stashbox: rate limited")
+	// ErrRedirect: the endpoint redirects somewhere the API key or the query
+	// would not survive; use the final URL as the endpoint.
+	ErrRedirect = errors.New("stashbox: refusing a redirect that changes the host, the method or https; use the final URL as the endpoint")
 )
 
 // notAuthorized is stash-box's message for a missing role, sent with a 200.
@@ -37,6 +40,8 @@ type APIError struct {
 	// StatusCode is the HTTP status: 200 for errors from a resolver, 422 for a
 	// query the server rejected before running it.
 	StatusCode int
+	// RetryAfter is the server's Retry-After, zero if it sent none.
+	RetryAfter time.Duration
 }
 
 // Messages returns the message strings.
@@ -80,7 +85,8 @@ func (e *HTTPError) Error() string {
 	return "stashbox: unexpected status " + e.Status + ": " + e.Body
 }
 
-// Is matches [ErrUnauthorized], [ErrForbidden] and [ErrRateLimited].
+// Is matches [ErrUnauthorized], [ErrForbidden], [ErrRateLimited] and, when the
+// HTTP client hands redirects back, [ErrRedirect].
 func (e *HTTPError) Is(target error) bool { return target == sentinelFor(e.StatusCode) }
 
 // sentinelFor is the sentinel an HTTP status stands for, nil if none.
@@ -92,11 +98,14 @@ func sentinelFor(status int) error {
 		return ErrForbidden
 	case http.StatusTooManyRequests:
 		return ErrRateLimited
+	case http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther, http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
+		return ErrRedirect
 	}
 	return nil
 }
 
-// IsRetryable reports whether err is worth retrying unchanged. See
+// IsRetryable reports whether err looks temporary. It does not know what the
+// call was: a write that timed out may have been carried out all the same. See
 // docs/usage.md#errors.
 func IsRetryable(err error) bool {
 	if err == nil || errors.Is(err, context.Canceled) {
@@ -134,13 +143,19 @@ func retryAfter(h string) time.Duration {
 	return 0
 }
 
-func (c *Client) apiError(errs []GraphQLError, status int) *APIError {
+func (c *Client) apiError(errs []GraphQLError, resp *http.Response) *APIError {
 	items := make([]GraphQLError, len(errs))
 	for i, e := range errs {
 		e.Message = c.redactString(e.Message)
+		for j, v := range e.Path {
+			e.Path[j] = c.redactValue(v)
+		}
+		for k, v := range e.Extensions {
+			e.Extensions[k] = c.redactValue(v)
+		}
 		items[i] = e
 	}
-	return &APIError{Errors: items, StatusCode: status}
+	return &APIError{Errors: items, StatusCode: resp.StatusCode, RetryAfter: retryAfter(resp.Header.Get("Retry-After"))}
 }
 
 func (c *Client) redactString(s string) string {
@@ -149,6 +164,23 @@ func (c *Client) redactString(s string) string {
 	}
 	s = strings.ReplaceAll(s, c.apiKey, "[redacted]")
 	return strings.ReplaceAll(s, url.QueryEscape(c.apiKey), "[redacted]")
+}
+
+// redactValue scrubs the strings in decoded JSON.
+func (c *Client) redactValue(v any) any {
+	switch v := v.(type) {
+	case string:
+		return c.redactString(v)
+	case []any:
+		for i := range v {
+			v[i] = c.redactValue(v[i])
+		}
+	case map[string]any:
+		for k := range v {
+			v[k] = c.redactValue(v[k])
+		}
+	}
+	return v
 }
 
 func (c *Client) redact(err error) error {
