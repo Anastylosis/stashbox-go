@@ -5,7 +5,8 @@
 #   dev/test.sh           run the live suite against it
 #
 # Docker Hub has no per-release tags for stash-box, so the image is pinned by
-# digest: this one is v0.10.3. Bump deliberately.
+# digest: this one is v0.10.3. Bump deliberately. With RIG_VERSION set, reset.sh
+# starts the newest release, which has the tag latest.
 name: stashbox-go
 services:
   postgres:
@@ -20,7 +21,7 @@ services:
       interval: 1s
       retries: 60
   stash-box:
-    image: stashapp/stash-box@sha256:1f1b9126481295b702eb6c75b36226a7921fc493fdb17077505c2c305859b90f
+    image: stashapp/stash-box${RIG_TAG:-@sha256:1f1b9126481295b702eb6c75b36226a7921fc493fdb17077505c2c305859b90f}
     depends_on:
       postgres:
         condition: service_healthy

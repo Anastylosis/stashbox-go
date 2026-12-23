@@ -3,6 +3,7 @@
 package stashbox
 
 import (
+	"cmp"
 	"errors"
 	"os"
 	"reflect"
@@ -33,8 +34,8 @@ func TestLiveServer(t *testing.T) {
 	c := rig(t)
 	v, err := c.Version(bg)
 	check(t, err)
-	if v.Version != TestedStashBoxVersion {
-		t.Errorf("the rig runs %s, the library targets %s", v.Version, TestedStashBoxVersion)
+	if want := cmp.Or(os.Getenv("RIG_VERSION"), TestedStashBoxVersion); v.Version != want {
+		t.Errorf("the rig runs %s, want %s", v.Version, want)
 	}
 	me, err := c.Me(bg)
 	check(t, err)

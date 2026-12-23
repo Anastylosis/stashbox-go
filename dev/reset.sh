@@ -8,6 +8,7 @@ GQL=$URL/graphql
 JAR=$(mktemp)
 trap 'rm -f "$JAR"' EXIT
 KEY=
+[ -z "${RIG_VERSION:-}" ] || export RIG_TAG=:latest
 
 gql() { # query [variables-json]
 	body=$(jq -nc --arg q "$1" --argjson v "${2:-{\}}" '{query: $q, variables: $v}')

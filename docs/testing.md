@@ -54,6 +54,12 @@ It never runs against a public server.
 
 ## A new stash-box release
 
+`stash-box-release.yml` runs the live suite against a new release every Monday
+and opens an issue with what failed and what changed in the schema. The same
+here, with `RIG_VERSION=v0.11.0` set for each: `dev/reset.sh`, `dev/test.sh` and
+`dev/diff.sh`. The rig then runs the image tagged `latest`, which is the newest
+release.
+
 1. Replace the directory in `testdata/schema/` and `TestedStashBoxVersion`, and
    run the tests: they list what no longer fits.
 2. Read what changed in the server's query code, not only its schema.
