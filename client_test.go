@@ -225,7 +225,7 @@ func TestSweepOfEveryMethod(t *testing.T) {
 		reflect.TypeFor[SiteInput]():               SiteInput{Name: "x", ValidTypes: []SiteType{SiteForScenes}},
 		reflect.TypeFor[SiteCategoryInput]():       SiteCategoryInput{Name: "x"},
 		reflect.TypeFor[TagCategoryInput]():        TagCategoryInput{Name: "x", Group: TagGroupScene},
-		reflect.TypeFor[NewAccount]():              NewAccount{Name: "x", Email: "x@rig.test", Password: "x"},
+		reflect.TypeFor[NewAccount]():              NewAccount{Name: "x", Email: "x@rig.test", Password: "x", Roles: []Role{RoleRead}},
 		reflect.TypeFor[AccountUpdate]():           AccountUpdate{Roles: []Role{RoleRead}},
 		reflect.TypeFor[Notification]():            Notification{Data: NotificationData{Kind: "UpdatedEdit", Edit: &EditRef{ID: "1"}}},
 	}

@@ -2,6 +2,7 @@ package stashbox
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"iter"
 	"time"
@@ -117,7 +118,9 @@ type NewAccount struct {
 	Name     string `json:"name"`
 	Email    string `json:"email"`
 	Password string `json:"password"`
-	Roles    []Role `json:"roles"`
+	// Roles are all the user is to have. Nil is refused: without a role an
+	// account can do nothing.
+	Roles []Role `json:"roles"`
 	// InvitedByID is the user to name as the one who invited them.
 	InvitedByID string `json:"invited_by_id,omitempty"`
 }
@@ -127,7 +130,9 @@ func (c *Client) CreateUser(ctx context.Context, account NewAccount) (*Account, 
 	if err := notBlank("userCreate", "name", account.Name, "email", account.Email, "password", account.Password); err != nil {
 		return nil, err
 	}
-	account.Roles = append([]Role{}, account.Roles...)
+	if account.Roles == nil {
+		return nil, errors.New("stashbox: userCreate: Roles are required")
+	}
 	return mutateRecord[Account](ctx, c, "userCreate", "UserCreateInput", accountFields, account)
 }
 

@@ -369,6 +369,8 @@ func submitEdit(ctx context.Context, c *Client, root, updateRoot, inputType, id 
 		return nil, fmt.Errorf("stashbox: %s: Bot is set when an edit is submitted and cannot be changed", updateRoot)
 	}
 	switch {
+	case r.Operation == OpDestroy && update:
+		return nil, fmt.Errorf("stashbox: %s: an edit that destroys a record has nothing to change; this would only drop its votes", updateRoot)
 	case r.Operation == OpDestroy && given:
 		return nil, fmt.Errorf("stashbox: an edit that destroys a record has no Details")
 	case r.Operation == OpDestroy:
@@ -381,8 +383,8 @@ func submitEdit(ctx context.Context, c *Client, root, updateRoot, inputType, id 
 		if err != nil {
 			return nil, err
 		}
-		if r.Operation == OpModify && len(d) == 0 {
-			return nil, fmt.Errorf("stashbox: the edit changes nothing")
+		if r.Operation != OpMerge && len(d) == 0 {
+			return nil, fmt.Errorf("stashbox: the edit has no Details")
 		}
 		in["details"] = d // stash-box crashes on a merge without it
 	}
@@ -675,6 +677,9 @@ func (c *Client) AmendEdit(ctx context.Context, id string, amendment EditAmendme
 	for name, lists := range map[string]map[string][]int{"remove_added_items": amendment.Added, "remove_removed_items": amendment.Removed} {
 		var items []map[string]any
 		for field, indices := range lists {
+			if len(indices) == 0 {
+				continue
+			}
 			// The server removes one item per entry, so a repeat takes a neighbour.
 			indices = slices.Compact(slices.Sorted(slices.Values(indices)))
 			items = append(items, map[string]any{"field": field, "indices": indices})

@@ -28,7 +28,8 @@ type FingerprintInput struct {
 	// Duration is that of the file in seconds, and may not be 0.
 	Duration int
 	// UserIDs submits for others, which takes the MODIFY role; without it
-	// stash-box submits for the user instead. An edit cannot do this.
+	// stash-box submits for the user instead. An edit or a draft
+	// cannot do this.
 	UserIDs []string
 }
 

@@ -53,7 +53,7 @@ func (s SceneDetails) input(mode writeMode) (map[string]any, error) {
 	d.ids("image_ids", s.ImageIDs)
 	d.draft(s.DraftID)
 
-	if mode == forCreate && s.ReleaseDate == nil {
+	if mode == forCreate && (s.ReleaseDate == nil || *s.ReleaseDate == "") {
 		d.fail("date is required")
 	}
 	if mode == forChange && s.Fingerprints != nil {

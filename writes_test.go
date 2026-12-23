@@ -99,7 +99,7 @@ func TestInputsCoverTheSchema(t *testing.T) {
 			return err
 		}},
 		{"SceneDraftInput", func(c *Client) error {
-			_, err := c.SubmitSceneDraft(bg, SceneDraftInput{"1", "x", "x", "x", "x", []string{"u"}, "2020", "2020", &ref, []DraftRef{ref}, []DraftRef{ref}, []FingerprintInput{hash}, []byte("x")})
+			_, err := c.SubmitSceneDraft(bg, SceneDraftInput{"1", "x", "x", "x", "x", []string{"u"}, "2020", "2020", &ref, []DraftRef{ref}, []DraftRef{ref}, []FingerprintInput{{Hash: hash.Hash, Duration: 1}}, []byte("x")})
 			return err
 		}},
 		{"PerformerDraftInput", func(c *Client) error {
@@ -162,8 +162,8 @@ func TestInputsCoverTheSchema(t *testing.T) {
 			sent = sent["details"].(map[string]any)
 		}
 		delete(excluded, "FingerprintInput.user_ids")
-		if c.typ == "SceneEditDetailsInput" {
-			excluded["FingerprintInput.user_ids"] = "an edit ignores it"
+		if c.typ == "SceneEditDetailsInput" || c.typ == "SceneDraftInput" {
+			excluded["FingerprintInput.user_ids"] = "ignored there"
 		}
 		checkInput(t, c.typ, def, sent, excluded)
 	}
@@ -287,7 +287,34 @@ func TestWritesRefused(t *testing.T) {
 		"too many tokens":    func(c *Client) error { _, err := c.GrantInviteTokens(bg, "1", 11); return err },
 		"negative tokens":    func(c *Client) error { _, err := c.RevokeInviteTokens(bg, "1", -1); return err },
 		"site for nothing":   func(c *Client) error { _, err := c.CreateSite(bg, SiteInput{Name: "x"}); return err },
-		"no picture":         func(c *Client) error { _, err := c.CreateImage(bg, ImageInput{}); return err },
+		"empty new scene":    scene(EditRequest{Operation: OpCreate}, &SceneDetails{Title: new("")}),
+		"user without roles": func(c *Client) error {
+			_, err := c.CreateUser(bg, NewAccount{Name: "x", Email: "x", Password: "x"})
+			return err
+		},
+		"scene with no date": func(c *Client) error {
+			_, err := c.CreateScene(bg, SceneDetails{Title: new("x"), ReleaseDate: new("")})
+			return err
+		},
+		"amending no places": func(c *Client) error {
+			_, err := c.AmendEdit(bg, "1", EditAmendment{Reason: "x", Added: map[string][]int{"urls": {}}})
+			return err
+		},
+		"draft with prints of others": func(c *Client) error {
+			_, err := c.SubmitSceneDraft(bg, SceneDraftInput{Title: "x", Fingerprints: []FingerprintInput{{Hash: hash.Hash, Duration: 1, UserIDs: []string{"u"}}}})
+			return err
+		},
+		"edit target without a type": func(c *Client) error { _, _, err := c.FindEdits(bg, EditFilter{TargetID: "x"}, 1, 0); return err },
+		"no tokens":                  func(c *Client) error { _, err := c.GrantInviteTokens(bg, "1", 0); return err },
+		"link without a site": func(c *Client) error {
+			_, err := c.SubmitStudioEdit(bg, EditRequest{Operation: OpCreate}, &StudioDetails{Name: new("x"), URLs: []URLInput{{URL: "https://site.test"}}})
+			return err
+		},
+		"updating a destroy": func(c *Client) error {
+			_, err := c.UpdateTagEdit(bg, "1", EditRequest{Operation: OpDestroy, TargetID: "1"}, nil)
+			return err
+		},
+		"no picture": func(c *Client) error { _, err := c.CreateImage(bg, ImageInput{}); return err },
 		"a picture twice": func(c *Client) error {
 			_, err := c.CreateImage(bg, ImageInput{File: []byte("x"), URL: "x"})
 			return err

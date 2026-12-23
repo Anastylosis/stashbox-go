@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -166,6 +167,9 @@ func (s SceneDraftInput) input() (map[string]any, error) {
 	d.m["performers"] = append([]DraftRef{}, s.Performers...)
 	d.refs("tags", s.Tags)
 	putList(d, "tags", s.Tags)
+	if slices.ContainsFunc(s.Fingerprints, func(f FingerprintInput) bool { return len(f.UserIDs) > 0 }) {
+		d.fail("fingerprints: a draft does not keep UserIDs")
+	}
 	prints, err := fingerprintInputs(append([]FingerprintInput{}, s.Fingerprints...))
 	if err != nil {
 		d.fail("fingerprints: %w", err)
