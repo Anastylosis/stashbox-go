@@ -155,6 +155,9 @@ func TestSweepOfEveryMethod(t *testing.T) {
 		reflect.TypeFor[[]string]():        []string{"1"},
 		reflect.TypeFor[[][]Hash]():        [][]Hash{{{OSHash, "a"}}},
 		reflect.TypeFor[PerformerSearch](): PerformerSearch{Term: "x"},
+		reflect.TypeFor[SceneSearch]():     SceneSearch{Term: "x"},
+		reflect.TypeFor[StudioSearch]():    StudioSearch{Term: "x"},
+		reflect.TypeFor[TagSearch]():       TagSearch{Term: "x"},
 		reflect.TypeFor[map[string]any]():  map[string]any(nil),
 
 		reflect.TypeFor[[]Hash]():                  []Hash{{OSHash, "a"}},

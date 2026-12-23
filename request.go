@@ -167,8 +167,8 @@ func list[T any](ctx context.Context, c *Client, root, field, selection string) 
 	return items, err
 }
 
-// search runs root(term, limit), which answers a bare list.
-func search[T any](ctx context.Context, c *Client, root, selection, term string, limit int) ([]T, error) {
+// searchList runs root(term, limit), which answers a bare list.
+func searchList[T any](ctx context.Context, c *Client, root, selection, term string, limit int) ([]T, error) {
 	if strings.TrimSpace(term) == "" {
 		return nil, errBlankTerm
 	}

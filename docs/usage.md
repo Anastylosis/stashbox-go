@@ -117,6 +117,11 @@ An unfiltered walk of a large public server is thousands of requests.
 `SearchScenes`, `SearchPerformers`, `SearchStudios` and `SearchTags` are
 full-text searches, best match first.
 
+```go
+found, err := c.SearchScenes(ctx, stashbox.SceneSearch{Term: "example title", PerPage: 20})
+// found.Scenes is the page, found.Count the number of matches in all
+```
+
 - Scenes are found by title, code, date, performer names, and the names and
   aliases of the studio and its parent. **Any** word of the term is enough: the
   scenes matching most words come first, and the count includes the rest.

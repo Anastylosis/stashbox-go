@@ -35,8 +35,8 @@ func TestLookups(t *testing.T) {
 		`findPerformer(id: $v) {"v":"x"}`:                              func(c *Client) error { _, _, err := c.FindPerformer(bg, "x"); return err },
 		`findSite(id: $v) {"v":"x"}`:                                   func(c *Client) error { _, _, err := c.FindSite(bg, "x"); return err },
 		`findSiteCategory(id: $v) {"v":3}`:                             func(c *Client) error { _, _, err := c.FindSiteCategory(bg, 3); return err },
-		`searchTag(term: $term, limit: $limit) {"limit":5,"term":"x"}`: func(c *Client) error { _, err := c.SearchTags(bg, " x ", 5); return err },
-		`searchStudio(term: $term, limit: $limit) {"term":"x"}`:        func(c *Client) error { _, err := c.SearchStudios(bg, "x", 0); return err },
+		`searchTag(term: $term, limit: $limit) {"limit":5,"term":"x"}`: func(c *Client) error { _, err := c.SearchTags(bg, TagSearch{Term: " x ", Limit: 5}); return err },
+		`searchStudio(term: $term, limit: $limit) {"term":"x"}`:        func(c *Client) error { _, err := c.SearchStudios(bg, StudioSearch{Term: "x"}); return err },
 		`studios(studio_id: $studio) {"id":"p","studio":"s"}`:          func(c *Client) error { _, _, err := c.PerformerStudios(bg, "p", "s"); return err },
 		`querySites { count`:                                           func(c *Client) error { _, err := c.Sites(bg); return err },
 		`querySiteCategories { count`:                                  func(c *Client) error { _, err := c.SiteCategories(bg); return err },
@@ -101,8 +101,8 @@ func TestFiltersRefused(t *testing.T) {
 	}
 	s := newStub(t, `{}`)
 	for name, err := range map[string]error{
-		"scene search":     second(s.SearchScenes(bg, " ", 1, 1)),
-		"tag search":       last(s.SearchTags(bg, "", 1)),
+		"scene search":     last(s.SearchScenes(bg, SceneSearch{Term: " "})),
+		"tag search":       last(s.SearchTags(bg, TagSearch{})),
 		"performer search": last(s.SearchPerformers(bg, PerformerSearch{})),
 		"unknown gender":   last(s.SearchPerformers(bg, PerformerSearch{Term: "x", Gender: UnknownGender})),
 		"blank scene id":   last(s.FindScenesByID(bg, "a", "")),
@@ -119,8 +119,7 @@ func TestFiltersRefused(t *testing.T) {
 	}
 }
 
-func last[T any](_ T, err error) error          { return err }
-func second[T any](_ T, _ int, err error) error { return err }
+func last[T any](_ T, err error) error { return err }
 
 func TestFindScenesByID(t *testing.T) {
 	batch := func(from, n int) string {
@@ -225,8 +224,8 @@ func TestOtherFiltersAndSearches(t *testing.T) {
 	if want := `{"input":{"direction":"ASC","page":1,"parent":{"modifier":"EXCLUDES","value":["a"]},"sort":"NAME"}}`; s.vars(t) != want {
 		t.Errorf("sent %s", s.vars(t))
 	}
-	if scenes, n, err := s.SearchScenes(bg, "x", 0, 0); err != nil || n != 7 || len(scenes) != 1 || s.vars(t) != `{"page":1,"term":"x"}` {
-		t.Errorf("%v %d %v, sent %s", scenes, n, err, s.vars(t))
+	if r, err := s.SearchScenes(bg, SceneSearch{Term: "x"}); err != nil || r.Count != 7 || len(r.Scenes) != 1 || s.vars(t) != `{"page":1,"term":"x"}` {
+		t.Errorf("%+v %v, sent %s", r, err, s.vars(t))
 	}
 	r, err := s.SearchPerformers(bg, PerformerSearch{Term: "x", Gender: Male, Page: 2, PerPage: 3})
 	if err != nil || r.Count != 2 || len(r.Performers) != 1 || len(r.Genders) != 1 || r.Genders[0] != (GenderCount{Male, 2}) {

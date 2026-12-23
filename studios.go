@@ -82,9 +82,24 @@ func (c *Client) AllStudios(ctx context.Context, filter StudioFilter) iter.Seq2[
 	})
 }
 
-// SearchStudios runs a full-text search, aliases included, and returns up to
-// limit studios, best match first; 0 means 10. A term that is an id looks that
-// up instead.
-func (c *Client) SearchStudios(ctx context.Context, term string, limit int) ([]Studio, error) {
-	return search[Studio](ctx, c, "searchStudio", c.studioFields, term, limit)
+// StudioSearch is a full-text studio search.
+type StudioSearch struct {
+	// Term matches names and aliases. An id looks that up instead.
+	Term string
+	// Limit is how many to return at most; 0 means 10.
+	Limit int
+}
+
+// StudioSearchResult is what a [StudioSearch] found, best match first.
+type StudioSearchResult struct {
+	Studios []Studio
+}
+
+// SearchStudios runs a full-text search, aliases included.
+func (c *Client) SearchStudios(ctx context.Context, search StudioSearch) (*StudioSearchResult, error) {
+	found, err := searchList[Studio](ctx, c, "searchStudio", c.studioFields, search.Term, search.Limit)
+	if err != nil {
+		return nil, err
+	}
+	return &StudioSearchResult{Studios: found}, nil
 }

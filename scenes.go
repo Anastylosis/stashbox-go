@@ -233,22 +233,40 @@ func checkHash(h string) error {
 	return nil
 }
 
-// SearchScenes runs a full-text search and returns one page of it, best match
-// first, and the number of matches. page counts from 1; perPage 0 means 10. A
-// term that is an id or a link looks that up instead, always as a single page.
-func (c *Client) SearchScenes(ctx context.Context, term string, page, perPage int) ([]Scene, int, error) {
+// SceneSearch is a full-text scene search.
+type SceneSearch struct {
+	// Term matches titles, codes, dates, performers and studios. An id or a link
+	// looks that up instead, always as a single page.
+	Term string
+	// Page counts from 1; PerPage 0 means 10.
+	Page, PerPage int
+}
+
+// SceneSearchResult is one page of a [SceneSearch], best match first.
+type SceneSearchResult struct {
+	Scenes []Scene
+	// Count is the number of matches in all.
+	Count int
+}
+
+// SearchScenes runs a full-text search.
+func (c *Client) SearchScenes(ctx context.Context, search SceneSearch) (*SceneSearchResult, error) {
 	const root = "searchScenes"
-	vars, err := searchVars(term, page, perPage)
+	vars, err := searchVars(search.Term, search.Page, search.PerPage)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	r, err := result[map[string]json.RawMessage](ctx, c, root,
 		`query($term: String!, $page: Int, $per_page: Int) { `+root+`(term: $term, page: $page, per_page: $per_page) { count scenes {`+c.sceneFields+`} } }`,
 		vars, root)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	return decodeList[Scene](root, "scenes", r)
+	out := &SceneSearchResult{}
+	if out.Scenes, out.Count, err = decodeList[Scene](root, "scenes", r); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func searchVars(term string, page, perPage int) (map[string]any, error) {

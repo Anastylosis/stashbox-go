@@ -79,11 +79,26 @@ func (c *Client) AllTags(ctx context.Context, filter TagFilter) iter.Seq2[Tag, e
 	})
 }
 
-// SearchTags runs a full-text search, aliases included, and returns up to
-// limit tags, best match first; 0 means 10. A term that is an id looks that up
-// instead.
-func (c *Client) SearchTags(ctx context.Context, term string, limit int) ([]Tag, error) {
-	return search[Tag](ctx, c, "searchTag", c.tagFields, term, limit)
+// TagSearch is a full-text tag search.
+type TagSearch struct {
+	// Term matches names and aliases. An id looks that up instead.
+	Term string
+	// Limit is how many to return at most; 0 means 10.
+	Limit int
+}
+
+// TagSearchResult is what a [TagSearch] found, best match first.
+type TagSearchResult struct {
+	Tags []Tag
+}
+
+// SearchTags runs a full-text search, aliases included.
+func (c *Client) SearchTags(ctx context.Context, search TagSearch) (*TagSearchResult, error) {
+	found, err := searchList[Tag](ctx, c, "searchTag", c.tagFields, search.Term, search.Limit)
+	if err != nil {
+		return nil, err
+	}
+	return &TagSearchResult{Tags: found}, nil
 }
 
 // FindTagCategory returns the tag category with this id.

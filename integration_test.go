@@ -407,16 +407,16 @@ func TestLiveSites(t *testing.T) {
 func TestLiveSearch(t *testing.T) {
 	c := rig(t)
 	for name, term := range map[string]string{"text": "rig scene", "id": env("SCENE"), "link": "https://site.rig.test/scene"} {
-		got, n, err := c.SearchScenes(bg, term, 1, 5)
-		if err != nil || n < 1 || len(got) < 1 || got[0].ID != env("SCENE") {
-			t.Errorf("scenes by %s: %d matches, %v", name, n, err)
+		got, err := c.SearchScenes(bg, SceneSearch{Term: term, PerPage: 5})
+		if err != nil || got.Count < 1 || len(got.Scenes) < 1 || got.Scenes[0].ID != env("SCENE") {
+			t.Errorf("scenes by %s: %+v, %v", name, got, err)
 		}
 	}
 	// A looked-up id is the same single answer on every page.
-	if got, _, err := c.SearchScenes(bg, env("SCENE"), 2, 5); err != nil || len(got) != 1 {
-		t.Errorf("page 2 of an id: %d scenes, %v", len(got), err)
+	if got, err := c.SearchScenes(bg, SceneSearch{Term: env("SCENE"), Page: 2, PerPage: 5}); err != nil || len(got.Scenes) != 1 {
+		t.Errorf("page 2 of an id: %+v, %v", got, err)
 	}
-	if got, _, err := c.SearchScenes(bg, env("DELETED_SCENE"), 1, 5); err != nil || len(got) != 1 || !got[0].Deleted {
+	if got, err := c.SearchScenes(bg, SceneSearch{Term: env("DELETED_SCENE")}); err != nil || len(got.Scenes) != 1 || !got.Scenes[0].Deleted {
 		t.Errorf("a deleted id: %+v, %v", got, err)
 	}
 	p, err := c.SearchPerformers(bg, PerformerSearch{Term: "riggy alias"})
@@ -431,12 +431,12 @@ func TestLiveSearch(t *testing.T) {
 		t.Errorf("performer by id = %+v, %v", p, err)
 	}
 	for _, term := range []string{"rigworks", env("STUDIO")} {
-		if got, err := c.SearchStudios(bg, term, 5); err != nil || len(got) < 1 || got[0].ID != env("STUDIO") {
+		if got, err := c.SearchStudios(bg, StudioSearch{Term: term, Limit: 5}); err != nil || len(got.Studios) < 1 || got.Studios[0].ID != env("STUDIO") {
 			t.Errorf("studios for %s = %+v, %v", term, got, err)
 		}
 	}
 	for _, term := range []string{"rig alias", env("TAG")} {
-		if got, err := c.SearchTags(bg, term, 5); err != nil || len(got) < 1 || got[0].ID != env("TAG") {
+		if got, err := c.SearchTags(bg, TagSearch{Term: term, Limit: 5}); err != nil || len(got.Tags) < 1 || got.Tags[0].ID != env("TAG") {
 			t.Errorf("tags for %s = %+v, %v", term, got, err)
 		}
 	}
