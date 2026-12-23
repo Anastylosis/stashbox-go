@@ -50,7 +50,7 @@ counting deprecated ones. A test keeps that sentence true.
 
 | stashbox-go | stash-box |
 |---|---|
-| unreleased | v0.10.3 |
+| v0.1 | v0.10.3 |
 
 `TestedStashBoxVersion` holds the same. Servers that imitate stash-box's API
 may lack fields it selects, and GraphQL then refuses the whole query;
