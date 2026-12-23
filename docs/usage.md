@@ -12,7 +12,7 @@ when missing. The API key is on your user page on the server. Only `Config`,
 signing up and resetting a password work without one.
 
 The default HTTP client gives up after 30 seconds and never retries. Pass your
-own with `WithHTTPClient`. A public stash-box is a shared service: keep the
+own with `WithHTTPClient`, and name your program with `WithUserAgent`. A public stash-box is a shared service: keep the
 number of requests in flight low.
 
 A redirect is followed only when it keeps the host, the method and https (or
@@ -39,7 +39,7 @@ tag, found, err := c.FindTagByNameOrAlias(ctx, "example")
   `2020`.
 
 `FindScenesByID` fetches many scenes, 40 to a request, and leaves out of its
-map those the server does not have.
+map those the server does not have. An id that is no UUID fails the whole call.
 
 ## Fingerprints
 

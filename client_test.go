@@ -158,6 +158,21 @@ func TestErrorDetailsHideTheKey(t *testing.T) {
 	}
 }
 
+func TestUserAgent(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.UserAgent()
+		_, _ = io.WriteString(w, `{"data":{"me":null}}`)
+	}))
+	defer srv.Close()
+	if _, err := NewClient(srv.URL, WithUserAgent("example/1.2")).Me(context.Background()); err == nil {
+		t.Error("no user and no error")
+	}
+	if got != "example/1.2" {
+		t.Errorf("User-Agent = %q", got)
+	}
+}
+
 func TestResponseCap(t *testing.T) {
 	s := newStub(t, `{"data":{"version":{"version":"`+strings.Repeat("x", 100)+`"}}}`)
 	WithMaxResponseBytes(50)(s.Client)

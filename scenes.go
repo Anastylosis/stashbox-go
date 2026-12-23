@@ -138,7 +138,8 @@ func (c *Client) AllScenes(ctx context.Context, filter SceneFilter) iter.Seq2[Sc
 }
 
 // FindScenesByID looks scenes up by id, 40 to a request, and returns them by
-// id. Those the server does not have are missing from the map.
+// id. Those the server does not have are missing from the map. One that is no
+// UUID fails the call.
 func (c *Client) FindScenesByID(ctx context.Context, ids ...string) (map[string]Scene, error) {
 	for _, id := range ids {
 		if strings.TrimSpace(id) == "" {

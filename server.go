@@ -1,6 +1,9 @@
 package stashbox
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // Version is the server's build.
 type Version struct {
@@ -76,5 +79,12 @@ type CurrentUser struct {
 
 // Me returns the owner of the API key, which makes it a check of the key too.
 func (c *Client) Me(ctx context.Context) (CurrentUser, error) {
-	return result[CurrentUser](ctx, c, "me", `{ me { id name roles email } }`, nil, "me")
+	me, err := result[*CurrentUser](ctx, c, "me", `{ me { id name roles email } }`, nil, "me")
+	if err == nil && me == nil {
+		err = errors.New("stashbox: me: the server names no user for this key")
+	}
+	if err != nil {
+		return CurrentUser{}, err
+	}
+	return *me, nil
 }

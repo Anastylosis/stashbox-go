@@ -32,6 +32,7 @@ type Client struct {
 	apiKey   string
 	http     *http.Client
 	maxBytes int64
+	agent    string
 
 	sceneFields, performerFields, studioFields, tagFields string
 }
@@ -52,6 +53,11 @@ func WithHTTPClient(h *http.Client) Option {
 			c.http = h
 		}
 	}
+}
+
+// WithUserAgent names your program to the server, such as "example/1.2".
+func WithUserAgent(agent string) Option {
+	return func(c *Client) { c.agent = agent }
 }
 
 // WithMaxResponseBytes overrides [DefaultMaxResponseBytes].
@@ -131,6 +137,9 @@ func (c *Client) post(ctx context.Context, contentType string, body []byte) (jso
 	}
 	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("Accept", "application/json")
+	if c.agent != "" {
+		req.Header.Set("User-Agent", c.agent)
+	}
 	if c.apiKey != "" {
 		req.Header.Set("ApiKey", c.apiKey)
 	}
