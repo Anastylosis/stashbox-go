@@ -19,13 +19,13 @@ type UserRef struct {
 // Operation is what an edit does.
 type Operation string
 
-// The operations. Destroy marks a record deleted; Merge does so to the sources
+// The operations. OpDestroy marks a record deleted; OpMerge does so to the sources
 // and redirects them to the target.
 const (
-	Create  Operation = "CREATE"
-	Modify  Operation = "MODIFY"
-	Destroy Operation = "DESTROY"
-	Merge   Operation = "MERGE"
+	OpCreate  Operation = "CREATE"
+	OpModify  Operation = "MODIFY"
+	OpDestroy Operation = "DESTROY"
+	OpMerge   Operation = "MERGE"
 )
 
 // EditStatus is where an edit stands.
@@ -307,9 +307,9 @@ const (
 // EditRequest is what every kind of edit has in common.
 type EditRequest struct {
 	Operation Operation
-	// TargetID is the record to change; empty for Create.
+	// TargetID is the record to change; empty for OpCreate.
 	TargetID string
-	// MergeSourceIDs, for Merge, are the records to fold into the target.
+	// MergeSourceIDs, for OpMerge, are the records to fold into the target.
 	MergeSourceIDs []string
 	// Comment explains the edit to those who vote on it.
 	Comment string
@@ -320,11 +320,11 @@ type EditRequest struct {
 func (r EditRequest) input() (map[string]any, error) {
 	in := map[string]any{"operation": r.Operation}
 	switch r.Operation {
-	case Create:
+	case OpCreate:
 		if r.TargetID != "" {
 			return nil, fmt.Errorf("stashbox: an edit that creates a record has no TargetID")
 		}
-	case Modify, Destroy, Merge:
+	case OpModify, OpDestroy, OpMerge:
 		if err := notBlank("edit", "TargetID", r.TargetID); err != nil {
 			return nil, err
 		}
@@ -332,8 +332,8 @@ func (r EditRequest) input() (map[string]any, error) {
 	default:
 		return nil, fmt.Errorf("stashbox: unknown edit operation %q", r.Operation)
 	}
-	if (len(r.MergeSourceIDs) > 0) != (r.Operation == Merge) {
-		return nil, fmt.Errorf("stashbox: MergeSourceIDs go with Merge, and only with it")
+	if (len(r.MergeSourceIDs) > 0) != (r.Operation == OpMerge) {
+		return nil, fmt.Errorf("stashbox: MergeSourceIDs go with OpMerge, and only with it")
 	}
 	if len(r.MergeSourceIDs) > 0 {
 		for _, id := range r.MergeSourceIDs {
@@ -362,26 +362,26 @@ func submitEdit(ctx context.Context, c *Client, root, updateRoot, inputType, id 
 	in := map[string]any{"edit": edit}
 	if options != nil {
 		in["options"] = options
-	} else if root == "performerEdit" && r.Operation == Merge {
+	} else if root == "performerEdit" && r.Operation == OpMerge {
 		in["options"] = AliasOptions{} // the defaults apply only within an object
 	}
 	if update && r.Bot {
 		return nil, fmt.Errorf("stashbox: %s: Bot is set when an edit is submitted and cannot be changed", updateRoot)
 	}
 	switch {
-	case r.Operation == Destroy && given:
+	case r.Operation == OpDestroy && given:
 		return nil, fmt.Errorf("stashbox: an edit that destroys a record has no Details")
-	case r.Operation == Destroy:
+	case r.Operation == OpDestroy:
 	default:
 		mode := forChange
-		if r.Operation == Create {
+		if r.Operation == OpCreate {
 			mode = forNew
 		}
 		d, err := details(mode)
 		if err != nil {
 			return nil, err
 		}
-		if r.Operation == Modify && len(d) == 0 {
+		if r.Operation == OpModify && len(d) == 0 {
 			return nil, fmt.Errorf("stashbox: the edit changes nothing")
 		}
 		in["details"] = d // stash-box crashes on a merge without it
@@ -450,7 +450,7 @@ func (c *Client) studioEdit(ctx context.Context, id string, update bool, r EditR
 }
 
 // SubmitTagEdit proposes a change to a tag, or a new one. It takes the EDIT
-// role and on some servers EDIT_TAGS; see [Config]. A Merge needs Aliases, all
+// role and on some servers EDIT_TAGS; see [Config]. An OpMerge needs Aliases, all
 // that the tag is to have: the server would drop them otherwise.
 func (c *Client) SubmitTagEdit(ctx context.Context, request EditRequest, details *TagDetails) (*Edit, error) {
 	return c.tagEdit(ctx, "", false, request, details)
@@ -462,7 +462,7 @@ func (c *Client) UpdateTagEdit(ctx context.Context, editID string, request EditR
 }
 
 func (c *Client) tagEdit(ctx context.Context, id string, update bool, r EditRequest, d *TagDetails) (*Edit, error) {
-	if r.Operation == Merge && (d == nil || d.Aliases == nil) {
+	if r.Operation == OpMerge && (d == nil || d.Aliases == nil) {
 		return nil, fmt.Errorf("stashbox: tagEdit: Aliases is nil, and the merge would remove those of the target; pass them all")
 	}
 	return submitEdit(ctx, c, "tagEdit", "tagEditUpdate", "TagEditInput", id, update, r, orZero(d).input, d != nil, nil)
@@ -495,10 +495,10 @@ type MyVote string
 
 // The user's votes to look for.
 const (
-	Abstained MyVote = "ABSTAIN"
-	Accepted  MyVote = "ACCEPT"
-	Rejected  MyVote = "REJECT"
-	NotVoted  MyVote = "NOT_VOTED"
+	VotedAbstain MyVote = "ABSTAIN"
+	VotedAccept  MyVote = "ACCEPT"
+	VotedReject  MyVote = "REJECT"
+	NotVoted     MyVote = "NOT_VOTED"
 )
 
 // EditFilter narrows an edit query; every field set must match.

@@ -115,7 +115,7 @@ func (c *Client) UpdateScene(ctx context.Context, id string, scene SceneDetails)
 }
 
 // DeleteScene removes a scene for good, which takes the MODIFY role. An edit
-// with [Destroy] only marks it deleted.
+// with [OpDestroy] only marks it deleted.
 func (c *Client) DeleteScene(ctx context.Context, id string) error {
 	return c.destroy(ctx, "sceneDestroy", "SceneDestroyInput", id)
 }

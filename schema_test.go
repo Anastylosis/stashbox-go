@@ -332,7 +332,7 @@ func TestFiltersCoverTheSchema(t *testing.T) {
 			DeathDate: date, BirthYear: num, Age: num, Ethnicity: "ASIAN", Country: str, IsFavorite: &yes, PerformedWith: "x", StudioID: "x",
 			Sort: PerformerByName, Direction: Ascending}},
 		{"StudioQueryInput", StudioFilter{Name: "x", AnyName: "x", URL: "x", ParentIDs: ids, HasParent: &yes, IsFavorite: &yes, Sort: StudioByName, Direction: Ascending}},
-		{"EditQueryInput", EditFilter{UserID: "x", Status: EditPending, Operation: Create, Applied: &yes, TargetType: TargetScene, TargetID: "x",
+		{"EditQueryInput", EditFilter{UserID: "x", Status: EditPending, Operation: OpCreate, Applied: &yes, TargetType: TargetScene, TargetID: "x",
 			Favorites: true, MyVote: NotVoted, Bot: &yes, NotMine: true, Sort: EditByClosed, Direction: Ascending}},
 		{"TagQueryInput", TagFilter{Name: "x", NameOrAlias: "x", CategoryID: "x", Sort: TagByName, Direction: Ascending}},
 	} {

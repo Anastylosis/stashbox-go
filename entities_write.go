@@ -87,7 +87,7 @@ func (c *Client) UpdatePerformer(ctx context.Context, id string, performer Perfo
 }
 
 // DeletePerformer removes a performer for good, which takes the MODIFY role.
-// An edit with [Destroy] only marks it deleted.
+// An edit with [OpDestroy] only marks it deleted.
 func (c *Client) DeletePerformer(ctx context.Context, id string) error {
 	return c.destroy(ctx, "performerDestroy", "PerformerDestroyInput", id)
 }
@@ -147,7 +147,7 @@ func (c *Client) UpdateStudio(ctx context.Context, id string, studio StudioDetai
 }
 
 // DeleteStudio removes a studio for good, which takes the MODIFY role. An edit
-// with [Destroy] only marks it deleted.
+// with [OpDestroy] only marks it deleted.
 func (c *Client) DeleteStudio(ctx context.Context, id string) error {
 	return c.destroy(ctx, "studioDestroy", "StudioDestroyInput", id)
 }
@@ -201,7 +201,7 @@ func (c *Client) UpdateTag(ctx context.Context, id string, tag TagDetails) (*Tag
 }
 
 // DeleteTag removes a tag for good, which takes the MODIFY role. An edit with
-// [Destroy] only marks it deleted.
+// [OpDestroy] only marks it deleted.
 func (c *Client) DeleteTag(ctx context.Context, id string) error {
 	return c.destroy(ctx, "tagDestroy", "TagDestroyInput", id)
 }

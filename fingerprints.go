@@ -18,16 +18,16 @@ func (h Hash) check() error {
 // Claim is what a user says about a fingerprint and a scene.
 type Claim string
 
-// The claims. ReportWrong needs a fingerprint someone has submitted; Withdraw
+// The claims. ClaimWrong needs a fingerprint someone has submitted; ClaimWithdraw
 // takes back the user's own submission or report.
 const (
-	Matches     Claim = "VALID"
-	ReportWrong Claim = "INVALID"
-	Withdraw    Claim = "REMOVE"
+	ClaimMatch    Claim = "VALID"
+	ClaimWrong    Claim = "INVALID"
+	ClaimWithdraw Claim = "REMOVE"
 )
 
 // SubmitFingerprint tells the server that a file is of this scene, or with
-// another claim that it is not; an empty claim means Matches. The server
+// another claim that it is not; an empty claim means ClaimMatch. The server
 // reports success for a scene it does not have or has deleted, and stores
 // nothing: [Client.SubmitFingerprints] tells.
 func (c *Client) SubmitFingerprint(ctx context.Context, sceneID string, fingerprint FingerprintInput, claim Claim) error {
@@ -35,7 +35,7 @@ func (c *Client) SubmitFingerprint(ctx context.Context, sceneID string, fingerpr
 	if err := notBlank(root, "scene id", sceneID); err != nil {
 		return err
 	}
-	if claim == Withdraw && fingerprint.Duration == 0 {
+	if claim == ClaimWithdraw && fingerprint.Duration == 0 {
 		fingerprint.Duration = 1 // unused, but without one the server does nothing
 	}
 	f, err := fingerprint.fields()
@@ -43,7 +43,7 @@ func (c *Client) SubmitFingerprint(ctx context.Context, sceneID string, fingerpr
 		return fmt.Errorf("stashbox: %s: %w", root, err)
 	}
 	in := map[string]any{"scene_id": sceneID, "fingerprint": f}
-	if claim != "" && claim != Matches {
+	if claim != "" && claim != ClaimMatch {
 		in["vote"] = claim
 	}
 	return doInput(ctx, c, root, "FingerprintSubmission", in)

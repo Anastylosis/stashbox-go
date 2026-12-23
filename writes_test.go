@@ -51,8 +51,8 @@ func TestInputsCoverTheSchema(t *testing.T) {
 	newScene, newPerformer := fullScene(), fullPerformer()
 	newScene.DraftID, newPerformer.DraftID = new("d"), new("d")
 	newScene.Fingerprints = []FingerprintInput{{Hash: hash.Hash, Duration: 1}}
-	merge := EditRequest{Operation: Merge, TargetID: "1", MergeSourceIDs: []string{"2"}, Comment: "x", Bot: true}
-	create := EditRequest{Operation: Create}
+	merge := EditRequest{Operation: OpMerge, TargetID: "1", MergeSourceIDs: []string{"2"}, Comment: "x", Bot: true}
+	create := EditRequest{Operation: OpCreate}
 	ref := DraftRef{"x", "1"}
 	for _, c := range []struct {
 		typ  string
@@ -106,7 +106,7 @@ func TestInputsCoverTheSchema(t *testing.T) {
 			_, err := c.SubmitPerformerDraft(bg, PerformerDraftInput{"1", "x", "x", "x", "x", "2020", "2020", []string{"u"}, "x", "x", "x", "x", "x", "x", "x", "x", "x", 1, 1, []byte("x")})
 			return err
 		}},
-		{"FingerprintSubmission", func(c *Client) error { return c.SubmitFingerprint(bg, "1", hash, ReportWrong) }},
+		{"FingerprintSubmission", func(c *Client) error { return c.SubmitFingerprint(bg, "1", hash, ClaimWrong) }},
 		{"FingerprintBatchSubmission", func(c *Client) error {
 			_, err := c.SubmitFingerprints(bg, []FingerprintSubmission{{"1", hash.Hash, 1}})
 			return err
@@ -200,7 +200,7 @@ func checkInput(t *testing.T, path string, def *ast.Definition, sent map[string]
 func TestDetailsByMode(t *testing.T) {
 	d := SceneDetails{Title: new(""), StudioID: new(""), Duration: new(0), TagIDs: []string{}}
 	s := newStub(t, `{"data":{"sceneEdit":{"id":"1"}}}`)
-	if _, err := s.SubmitSceneEdit(bg, EditRequest{Operation: Modify, TargetID: "1"}, &d); err != nil {
+	if _, err := s.SubmitSceneEdit(bg, EditRequest{Operation: OpModify, TargetID: "1"}, &d); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := s.vars(t), `{"input":{"details":{"duration":null,"studio_id":null,"tag_ids":[],"title":null},"edit":{"id":"1","operation":"MODIFY"}}}`; got != want {
@@ -214,7 +214,7 @@ func TestDetailsByMode(t *testing.T) {
 		t.Errorf("update sent %s", got)
 	}
 	s = newStub(t, `{"data":{"performerEdit":{"id":"1"}}}`)
-	if _, err := s.SubmitPerformerEdit(bg, EditRequest{Operation: Merge, TargetID: "1", MergeSourceIDs: []string{"2"}}, nil, nil); err != nil {
+	if _, err := s.SubmitPerformerEdit(bg, EditRequest{Operation: OpMerge, TargetID: "1", MergeSourceIDs: []string{"2"}}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(s.vars(t), `"details":{}`) {
@@ -233,7 +233,7 @@ func TestWritesRefused(t *testing.T) {
 	drafted := fullPerformer()
 	drafted.DraftID = new("d")
 	hash := FingerprintInput{Hash: Hash{OSHash, "a"}, Duration: 1}
-	modify := EditRequest{Operation: Modify, TargetID: "1"}
+	modify := EditRequest{Operation: OpModify, TargetID: "1"}
 	scene := func(r EditRequest, d *SceneDetails) func(*Client) error {
 		return func(c *Client) error { _, err := c.SubmitSceneEdit(bg, r, d); return err }
 	}
@@ -245,23 +245,23 @@ func TestWritesRefused(t *testing.T) {
 		"update without description": func(c *Client) error { _, err := c.UpdateTag(bg, "1", TagDetails{Aliases: []string{}}); return err },
 		"create from a draft":        func(c *Client) error { _, err := c.CreatePerformer(bg, drafted); return err },
 		"user update without roles":  func(c *Client) error { _, err := c.UpdateUser(bg, "1", AccountUpdate{}); return err },
-		"create with a target":       scene(EditRequest{Operation: Create, TargetID: "1"}, new(fullScene())),
-		"modify without a target":    scene(EditRequest{Operation: Modify}, new(fullScene())),
+		"create with a target":       scene(EditRequest{Operation: OpCreate, TargetID: "1"}, new(fullScene())),
+		"modify without a target":    scene(EditRequest{Operation: OpModify}, new(fullScene())),
 		"modify changing nothing":    scene(modify, &SceneDetails{}),
 		"modify with fingerprints":   scene(modify, new(fullScene())),
-		"modify with merge sources":  scene(EditRequest{Operation: Modify, TargetID: "1", MergeSourceIDs: []string{"2"}}, &SceneDetails{Title: new("x")}),
-		"merge without sources":      scene(EditRequest{Operation: Merge, TargetID: "1"}, nil),
-		"merge into itself":          scene(EditRequest{Operation: Merge, TargetID: "1", MergeSourceIDs: []string{"1"}}, nil),
-		"destroy with details":       scene(EditRequest{Operation: Destroy, TargetID: "1"}, &SceneDetails{}),
+		"modify with merge sources":  scene(EditRequest{Operation: OpModify, TargetID: "1", MergeSourceIDs: []string{"2"}}, &SceneDetails{Title: new("x")}),
+		"merge without sources":      scene(EditRequest{Operation: OpMerge, TargetID: "1"}, nil),
+		"merge into itself":          scene(EditRequest{Operation: OpMerge, TargetID: "1", MergeSourceIDs: []string{"1"}}, nil),
+		"destroy with details":       scene(EditRequest{Operation: OpDestroy, TargetID: "1"}, &SceneDetails{}),
 		"no operation":               scene(EditRequest{TargetID: "1"}, nil),
 		"clearing a name":            func(c *Client) error { _, err := c.SubmitTagEdit(bg, modify, &TagDetails{Name: new("")}); return err },
 		"tag merge without aliases": func(c *Client) error {
-			_, err := c.SubmitTagEdit(bg, EditRequest{Operation: Merge, TargetID: "1", MergeSourceIDs: []string{"2"}}, nil)
+			_, err := c.SubmitTagEdit(bg, EditRequest{Operation: OpMerge, TargetID: "1", MergeSourceIDs: []string{"2"}}, nil)
 			return err
 		},
-		"new scene with prints of others": scene(EditRequest{Operation: Create}, new(fullScene())),
+		"new scene with prints of others": scene(EditRequest{Operation: OpCreate}, new(fullScene())),
 		"bot on an update": func(c *Client) error {
-			_, err := c.UpdateTagEdit(bg, "1", EditRequest{Operation: Modify, TargetID: "1", Bot: true}, &TagDetails{Name: new("x")})
+			_, err := c.UpdateTagEdit(bg, "1", EditRequest{Operation: OpModify, TargetID: "1", Bot: true}, &TagDetails{Name: new("x")})
 			return err
 		},
 		"update clearing a number": func(c *Client) error {

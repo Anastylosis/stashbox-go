@@ -178,7 +178,7 @@ func TestLiveFingerprintWrites(t *testing.T) {
 	c := rig(t)
 	a, b := newScene(t, c, SceneDetails{Title: new("Prints A")}), newScene(t, c, SceneDetails{Title: new("Prints B")})
 	os1, ph1, ph2 := Hash{OSHash, "00000000000000d1"}, Hash{PHash, "0f0f0f0f0f0f0f0f"}, Hash{PHash, "0f0f0f0f0f0f0f0c"}
-	check(t, c.SubmitFingerprint(bg, a.ID, FingerprintInput{Hash: os1, Duration: 60}, Matches))
+	check(t, c.SubmitFingerprint(bg, a.ID, FingerprintInput{Hash: os1, Duration: 60}, ClaimMatch))
 	got, err := c.SubmitFingerprints(bg, []FingerprintSubmission{{a.ID, ph1, 60}, {b.ID, ph2, 61}, {noID, os1, 1}})
 	check(t, err)
 	if len(got) != 3 || got[0].Error != "" || got[1].Error != "" || got[2].Error == "" {
@@ -202,11 +202,11 @@ func TestLiveFingerprintWrites(t *testing.T) {
 		t.Errorf("clusters = %+v", cl)
 	}
 	user, _ := newUser(t, c, "rigprints", RoleEdit)
-	check(t, user.SubmitFingerprint(bg, a.ID, FingerprintInput{Hash: os1, Duration: 60}, ReportWrong))
+	check(t, user.SubmitFingerprint(bg, a.ID, FingerprintInput{Hash: os1, Duration: 60}, ClaimWrong))
 	if _, wrong := reports(a.ID); wrong != 1 {
 		t.Errorf("%d reports", wrong)
 	}
-	check(t, user.SubmitFingerprint(bg, a.ID, FingerprintInput{Hash: os1, Duration: 60}, Withdraw))
+	check(t, user.SubmitFingerprint(bg, a.ID, FingerprintInput{Hash: os1, Duration: 60}, ClaimWithdraw))
 	if _, wrong := reports(a.ID); wrong != 0 {
 		t.Errorf("%d reports after withdrawing", wrong)
 	}
@@ -223,7 +223,7 @@ func TestLiveEdits(t *testing.T) {
 	editor, editorID := newUser(t, admin, "rigeditor", RoleEdit)
 	voter, _ := newUser(t, admin, "rigvoter", RoleEdit, RoleVote)
 	s := newScene(t, admin, SceneDetails{Title: new("Before"), Code: new("X"), StudioID: new(env("STUDIO")), TagIDs: []string{env("TAG")}})
-	change := EditRequest{Operation: Modify, TargetID: s.ID, Comment: "why"}
+	change := EditRequest{Operation: OpModify, TargetID: s.ID, Comment: "why"}
 
 	e, err := editor.SubmitSceneEdit(bg, change, &SceneDetails{Title: new("After"), Code: new(""), StudioID: new(""), TagIDs: []string{env("OTHER_TAG")}})
 	check(t, err)
@@ -253,7 +253,7 @@ func TestLiveEdits(t *testing.T) {
 		t.Errorf("comment = %+v %v", c2, err)
 	}
 
-	found, n, err := admin.FindEdits(bg, EditFilter{UserID: editorID, Status: EditPending, Operation: Modify, Applied: new(false),
+	found, n, err := admin.FindEdits(bg, EditFilter{UserID: editorID, Status: EditPending, Operation: OpModify, Applied: new(false),
 		TargetType: TargetScene, TargetID: s.ID, MyVote: NotVoted, Bot: new(false), NotMine: true}, 1, 5)
 	if err != nil || n != 1 || len(found) != 1 || found[0].ID != e.ID {
 		t.Errorf("found %d %v", n, err)
@@ -324,7 +324,7 @@ func TestLiveEditKinds(t *testing.T) {
 		}
 		return e.Target.ID
 	}
-	create := EditRequest{Operation: Create}
+	create := EditRequest{Operation: OpCreate}
 	d := fullPerformer()
 	d.Name, d.URLs, d.ImageIDs, d.CareerStartYear, d.CareerEndYear = new("Edit Performer"), nil, nil, new(2001), new(2002)
 	d.BirthDate, d.DeathDate = new("1990"), new("2021")
@@ -333,7 +333,7 @@ func TestLiveEditKinds(t *testing.T) {
 	d.Name = new("Edit Double")
 	other := apply(c.SubmitPerformerEdit(bg, create, &d, nil))
 	cleanup(t, "performer", func() error { return c.DeletePerformer(bg, other) })
-	e, err := c.SubmitPerformerEdit(bg, EditRequest{Operation: Merge, TargetID: p, MergeSourceIDs: []string{other}}, nil, &AliasOptions{SetMergeAliases: new(false)})
+	e, err := c.SubmitPerformerEdit(bg, EditRequest{Operation: OpMerge, TargetID: p, MergeSourceIDs: []string{other}}, nil, &AliasOptions{SetMergeAliases: new(false)})
 	check(t, err)
 	if len(e.MergeSources) != 1 || e.MergeSources[0].Name != "Edit Double" || e.Options == nil || *e.Options.SetMergeAliases || !e.Destructive {
 		t.Errorf("merge = %+v", e)
@@ -343,7 +343,7 @@ func TestLiveEditKinds(t *testing.T) {
 		t.Errorf("merged = %+v %v", got, err)
 	}
 
-	e, err = c.SubmitPerformerEdit(bg, EditRequest{Operation: Merge, TargetID: p, MergeSourceIDs: []string{env("UNKNOWN_PERFORMER")}}, nil, nil)
+	e, err = c.SubmitPerformerEdit(bg, EditRequest{Operation: OpMerge, TargetID: p, MergeSourceIDs: []string{env("UNKNOWN_PERFORMER")}}, nil, nil)
 	check(t, err)
 	if e.Options == nil || e.Options.SetMergeAliases == nil || !*e.Options.SetMergeAliases {
 		t.Errorf("default options = %+v", e.Options)
@@ -352,25 +352,25 @@ func TestLiveEditKinds(t *testing.T) {
 	check(t, err)
 
 	inked := newInked(t, c)
-	if _, err := c.SubmitPerformerEdit(bg, EditRequest{Operation: Modify, TargetID: inked.ID}, &PerformerDetails{Tattoos: inked.Tattoos}, nil); err == nil {
+	if _, err := c.SubmitPerformerEdit(bg, EditRequest{Operation: OpModify, TargetID: inked.ID}, &PerformerDetails{Tattoos: inked.Tattoos}, nil); err == nil {
 		t.Error("sending a tattoo back unchanged counts as a change")
 	}
 
 	st := apply(c.SubmitStudioEdit(bg, create, &StudioDetails{Name: new("Edit Studio"), ParentID: new(env("NETWORK")), Aliases: []string{"es"}}))
 	cleanup(t, "studio", func() error { return c.DeleteStudio(bg, st) })
-	e, err = c.SubmitStudioEdit(bg, EditRequest{Operation: Modify, TargetID: st}, &StudioDetails{Name: new("Edited"), ParentID: new("")})
+	e, err = c.SubmitStudioEdit(bg, EditRequest{Operation: OpModify, TargetID: st}, &StudioDetails{Name: new("Edited"), ParentID: new("")})
 	check(t, err)
 	if e.OldDetails.Studio == nil || e.OldDetails.Studio.Parent == nil {
 		t.Errorf("old = %+v", e.OldDetails.Studio)
 	}
-	apply(c.UpdateStudioEdit(bg, e.ID, EditRequest{Operation: Modify, TargetID: st}, &StudioDetails{ParentID: new("")}))
+	apply(c.UpdateStudioEdit(bg, e.ID, EditRequest{Operation: OpModify, TargetID: st}, &StudioDetails{ParentID: new("")}))
 	if got, _, err := c.FindStudio(bg, st); err != nil || got.Name != "Edit Studio" || got.Parent != nil {
 		t.Errorf("studio = %+v %v", got, err)
 	}
 
 	tag := apply(c.SubmitTagEdit(bg, create, &TagDetails{Name: new("edit tag"), CategoryID: new(env("TAG_CATEGORY"))}))
 	cleanup(t, "tag", func() error { return c.DeleteTag(bg, tag) })
-	apply(c.SubmitTagEdit(bg, EditRequest{Operation: Destroy, TargetID: tag}, nil))
+	apply(c.SubmitTagEdit(bg, EditRequest{Operation: OpDestroy, TargetID: tag}, nil))
 	if got, _, err := c.FindTag(bg, tag); err != nil || !got.Deleted {
 		t.Errorf("tag = %+v %v", got, err)
 	}
@@ -441,7 +441,7 @@ func TestLiveExisting(t *testing.T) {
 	if err != nil || len(scenes) != 1 || scenes[0].ID != env("LOOSE_SCENE") {
 		t.Errorf("by fingerprint: %+v %v", scenes, err)
 	}
-	e, err := c.SubmitPerformerEdit(bg, EditRequest{Operation: Create}, &PerformerDetails{Name: new("Rig Unknown")}, nil)
+	e, err := c.SubmitPerformerEdit(bg, EditRequest{Operation: OpCreate}, &PerformerDetails{Name: new("Rig Unknown")}, nil)
 	check(t, err)
 	performers, edits, err := c.FindExistingPerformers(bg, ExistingPerformerQuery{Name: "Rig Unknown"})
 	if err != nil || len(performers) != 1 || len(edits) != 1 || edits[0].ID != e.ID {
@@ -620,7 +620,7 @@ func TestLiveNotifications(t *testing.T) {
 	if err != nil || len(a.Subscriptions) != 3 {
 		t.Errorf("subscriptions = %v %v", a.Subscriptions, err)
 	}
-	e, err := user.SubmitSceneEdit(bg, EditRequest{Operation: Modify, TargetID: s.ID}, &SceneDetails{Title: new("Notified")})
+	e, err := user.SubmitSceneEdit(bg, EditRequest{Operation: OpModify, TargetID: s.ID}, &SceneDetails{Title: new("Notified")})
 	check(t, err)
 	_, err = admin.CommentOnEdit(bg, e.ID, "look here")
 	check(t, err)
@@ -648,7 +648,7 @@ func TestLiveNotifications(t *testing.T) {
 	}
 
 	moved := Hash{PHash, "00ff00ff00ff00f1"} // the server tells of phashes only
-	check(t, user.SubmitFingerprint(bg, s.ID, FingerprintInput{Hash: moved, Duration: 9}, Matches))
+	check(t, user.SubmitFingerprint(bg, s.ID, FingerprintInput{Hash: moved, Duration: 9}, ClaimMatch))
 	to := newScene(t, admin, SceneDetails{Title: new("Notify To")})
 	check(t, admin.MoveFingerprints(bg, s.ID, to.ID, []Hash{moved}))
 	for range 30 {
@@ -689,7 +689,7 @@ func TestLiveWriteTraps(t *testing.T) {
 	}
 
 	hash := Hash{OSHash, "00000000000000c9"}
-	check(t, c.SubmitFingerprint(bg, noID, FingerprintInput{Hash: hash, Duration: 5}, Matches))
+	check(t, c.SubmitFingerprint(bg, noID, FingerprintInput{Hash: hash, Duration: 5}, ClaimMatch))
 	raw(`mutation($i: FingerprintSubmission!) { submitFingerprint(input: $i) }`, map[string]any{"i": map[string]any{"scene_id": s.ID,
 		"fingerprint": map[string]any{"algorithm": "OSHASH", "hash": hash.Value, "duration": 0}}})
 	if got, _, err := c.FindScene(bg, s.ID); err != nil || len(got.Fingerprints) != 0 {
@@ -697,7 +697,7 @@ func TestLiveWriteTraps(t *testing.T) {
 	}
 
 	editor, _ := newUser(t, c, "rigtrapped", RoleEdit)
-	e, err := editor.SubmitSceneEdit(bg, EditRequest{Operation: Modify, TargetID: s.ID}, &SceneDetails{Title: new("Trap edit")})
+	e, err := editor.SubmitSceneEdit(bg, EditRequest{Operation: OpModify, TargetID: s.ID}, &SceneDetails{Title: new("Trap edit")})
 	check(t, err)
 	raw(`mutation($i: EditVoteInput!) { editVote(input: $i) { id } }`, map[string]any{"i": map[string]any{"id": e.ID, "vote": VoteImmediateAccept}})
 	e, _, err = c.FindEdit(bg, e.ID)

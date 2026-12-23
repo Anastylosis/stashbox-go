@@ -164,7 +164,7 @@ func TestSweepOfEveryMethod(t *testing.T) {
 		reflect.TypeFor[PerformerDetails]():        fullPerformer(),
 		reflect.TypeFor[StudioDetails]():           fullStudio(),
 		reflect.TypeFor[TagDetails]():              fullTag(),
-		reflect.TypeFor[EditRequest]():             EditRequest{Operation: Modify, TargetID: "1"},
+		reflect.TypeFor[EditRequest]():             EditRequest{Operation: OpModify, TargetID: "1"},
 		reflect.TypeFor[*SceneDetails]():           &SceneDetails{Title: new("x")},
 		reflect.TypeFor[*PerformerDetails]():       &PerformerDetails{Name: new("x")},
 		reflect.TypeFor[*StudioDetails]():          &StudioDetails{Name: new("x")},

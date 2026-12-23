@@ -148,10 +148,10 @@ servers that lack a field, which would otherwise refuse the whole query.
 err := c.SubmitFingerprint(ctx, sceneID, stashbox.FingerprintInput{
     Hash:     stashbox.Hash{Algorithm: stashbox.OSHash, Value: oshash},
     Duration: 1801,
-}, stashbox.Matches)
+}, stashbox.ClaimMatch)
 ```
 
-`ReportWrong` says the hash does not belong to the scene and `Withdraw` takes
+`ClaimWrong` says the hash does not belong to the scene and `ClaimWithdraw` takes
 back either claim. `SubmitFingerprints` sends many, 1000 to a request, and
 answers for each one.
 
@@ -190,7 +190,7 @@ Users change records by proposing an edit, which others vote on.
 
 ```go
 edit, err := c.SubmitSceneEdit(ctx,
-    stashbox.EditRequest{Operation: stashbox.Modify, TargetID: sceneID, Comment: "from the cover"},
+    stashbox.EditRequest{Operation: stashbox.OpModify, TargetID: sceneID, Comment: "from the cover"},
     &stashbox.SceneDetails{Title: new("Better Title"), Director: new("")})
 ```
 
@@ -204,10 +204,10 @@ In the details of an edit:
 
 | operation | target | details |
 |---|---|---|
-| `Create` | none | all of the new record |
-| `Modify` | the record | what changes |
-| `Merge` | the record to keep, with `MergeSourceIDs` | nil, or what changes too; a tag needs its `Aliases` |
-| `Destroy` | the record | nil |
+| `OpCreate` | none | all of the new record |
+| `OpModify` | the record | what changes |
+| `OpMerge` | the record to keep, with `MergeSourceIDs` | nil, or what changes too; a tag needs its `Aliases` |
+| `OpDestroy` | the record | nil |
 
 `UpdateSceneEdit` and its siblings replace the *whole* proposal, so pass
 everything again; the votes so far are dropped.
@@ -223,7 +223,7 @@ comment on the edit says why.
 Before proposing a new record, `FindExistingScenes` and
 `FindExistingPerformers` look for it among the records and the pending edits.
 The edits include changes to existing records: only one whose `Operation` is
-`Create` proposes a new one.
+`OpCreate` proposes a new one.
 
 ## Changing records
 
@@ -237,7 +237,7 @@ once, without an edit or a vote, and take the MODIFY role.
   `UserIDs` says whose they are.
 - An id, a gender or a number cannot be cleared this way; use an edit. A text
   is stored as empty rather than as unknown, which looks the same here.
-- **A direct delete is for good.** An edit with `Destroy` only marks the record
+- **A direct delete is for good.** An edit with `OpDestroy` only marks the record
   deleted.
 
 `UpdateSite` replaces the site: a field left empty is cleared. The two category
