@@ -1,7 +1,6 @@
 package stashbox
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -71,7 +70,7 @@ func newDetails(mode writeMode) *details { return &details{m: map[string]any{}, 
 
 func (d *details) fail(format string, args ...any) {
 	if d.err == nil {
-		d.err = fmt.Errorf("stashbox: "+format, args...)
+		d.err = refuse(format, args...)
 	}
 }
 
@@ -187,7 +186,7 @@ func (d *details) draft(v *string) {
 
 func (d *details) input() (map[string]any, error) { return d.m, d.err }
 
-var errNoID = errors.New("stashbox: blank id")
+var errNoID = refuse("blank id")
 
 func withID(id string, in map[string]any, err error) (map[string]any, error) {
 	if err == nil && strings.TrimSpace(id) == "" {

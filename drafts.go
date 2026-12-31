@@ -3,7 +3,6 @@ package stashbox
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -298,15 +297,15 @@ type ExistingSceneQuery struct {
 func (c *Client) FindExistingScenes(ctx context.Context, query ExistingSceneQuery) ([]Scene, []Edit, error) {
 	const root = "queryExistingScene"
 	if (query.Title == "") != (query.StudioID == "") {
-		return nil, nil, fmt.Errorf("stashbox: %s: Title and StudioID count only together", root)
+		return nil, nil, refuse("%s: Title and StudioID count only together", root)
 	}
 	if query.Title == "" && len(query.Fingerprints) == 0 {
-		return nil, nil, fmt.Errorf("stashbox: %s: nothing to look for", root)
+		return nil, nil, refuse("%s: nothing to look for", root)
 	}
 	prints := []map[string]any{}
 	for _, h := range query.Fingerprints {
 		if err := h.check(); err != nil {
-			return nil, nil, fmt.Errorf("stashbox: %s: %w", root, err)
+			return nil, nil, refuse("%s: %w", root, err)
 		}
 		prints = append(prints, map[string]any{"algorithm": h.Algorithm, "hash": h.Value, "duration": 0})
 	}
@@ -338,7 +337,7 @@ type ExistingPerformerQuery struct {
 func (c *Client) FindExistingPerformers(ctx context.Context, query ExistingPerformerQuery) ([]Performer, []Edit, error) {
 	const root = "queryExistingPerformer"
 	if query.Name == "" && len(query.URLs) == 0 {
-		return nil, nil, errors.New("stashbox: " + root + ": nothing to look for")
+		return nil, nil, refuse("%s: nothing to look for", root)
 	}
 	in := map[string]any{"urls": append([]string{}, query.URLs...)}
 	if query.Name != "" {

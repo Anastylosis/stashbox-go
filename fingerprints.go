@@ -40,7 +40,7 @@ func (c *Client) SubmitFingerprint(ctx context.Context, sceneID string, fingerpr
 	}
 	f, err := fingerprint.fields()
 	if err != nil {
-		return fmt.Errorf("stashbox: %s: %w", root, err)
+		return refuse("%s: %w", root, err)
 	}
 	in := map[string]any{"scene_id": sceneID, "fingerprint": f}
 	if claim != "" && claim != ClaimMatch {
@@ -75,11 +75,11 @@ func (c *Client) SubmitFingerprints(ctx context.Context, submissions []Fingerpri
 	in := make([]map[string]any, len(submissions))
 	for i, s := range submissions {
 		if err := notBlank("submission", "scene id", s.SceneID); err != nil {
-			return nil, fmt.Errorf("stashbox: %s: %d: %w", root, i, err)
+			return nil, refuse("%s: %d: %w", root, i, err)
 		}
 		f, err := FingerprintInput{Hash: s.Hash, Duration: s.Duration}.fields()
 		if err != nil {
-			return nil, fmt.Errorf("stashbox: %s: %d: %w", root, i, err)
+			return nil, refuse("%s: %d: %w", root, i, err)
 		}
 		f["scene_id"] = s.SceneID
 		in[i] = f
@@ -111,7 +111,7 @@ func (c *Client) MoveFingerprints(ctx context.Context, fromSceneID, toSceneID st
 		return err
 	}
 	if fromSceneID == toSceneID {
-		return fmt.Errorf("stashbox: %s: source and target are the same scene", root)
+		return refuse("%s: source and target are the same scene", root)
 	}
 	return doInput(ctx, c, root, "MoveFingerprintSubmissionsInput",
 		map[string]any{"fingerprints": in, "source_scene_id": fromSceneID, "target_scene_id": toSceneID})
@@ -133,12 +133,12 @@ func (c *Client) DeleteFingerprints(ctx context.Context, sceneID string, hashes 
 
 func hashInputs(root string, hashes []Hash) ([]map[string]any, error) {
 	if len(hashes) == 0 {
-		return nil, fmt.Errorf("stashbox: %s: no hashes", root)
+		return nil, refuse("%s: no hashes", root)
 	}
 	out := make([]map[string]any, len(hashes))
 	for i, h := range hashes {
 		if err := h.check(); err != nil {
-			return nil, fmt.Errorf("stashbox: %s: %w", root, err)
+			return nil, refuse("%s: %w", root, err)
 		}
 		out[i] = map[string]any{"algorithm": h.Algorithm, "hash": h.Value}
 	}

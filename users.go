@@ -2,7 +2,6 @@ package stashbox
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"iter"
 	"time"
@@ -131,7 +130,7 @@ func (c *Client) CreateUser(ctx context.Context, account NewAccount) (*Account, 
 		return nil, err
 	}
 	if account.Roles == nil {
-		return nil, errors.New("stashbox: userCreate: Roles are required")
+		return nil, refuse("userCreate: Roles are required")
 	}
 	return mutateRecord[Account](ctx, c, "userCreate", "UserCreateInput", accountFields, account)
 }
@@ -153,7 +152,7 @@ func (c *Client) UpdateUser(ctx context.Context, id string, update AccountUpdate
 		return nil, err
 	}
 	if update.Roles == nil {
-		return nil, fmt.Errorf("stashbox: userUpdate: Roles is nil, and the server would take every role away; pass them all")
+		return nil, refuse("userUpdate: Roles is nil, and the server would take every role away; pass them all")
 	}
 	return mutateRecord[Account](ctx, c, "userUpdate", "UserUpdateInput", accountFields, struct {
 		ID string `json:"id"`
@@ -295,10 +294,10 @@ type InviteOptions struct {
 func (c *Client) CreateInviteCodes(ctx context.Context, options InviteOptions) ([]string, error) {
 	const root = "generateInviteCodes"
 	if options.Codes < 0 || options.Codes > maxInviteCodes {
-		return nil, fmt.Errorf("stashbox: %s: %d codes; the server makes 1 to %d at a time", root, options.Codes, maxInviteCodes)
+		return nil, refuse("%s: %d codes; the server makes 1 to %d at a time", root, options.Codes, maxInviteCodes)
 	}
 	if options.Uses < UnlimitedUses || options.TTL < 0 || options.TTL > 0 && options.TTL < time.Second {
-		return nil, fmt.Errorf("stashbox: %s: Uses or TTL out of range", root)
+		return nil, refuse("%s: Uses or TTL out of range", root)
 	}
 	in := map[string]any{"keys": max(options.Codes, 1)}
 	if options.Uses != UnlimitedUses {
@@ -324,7 +323,7 @@ func (c *Client) RevokeInviteCode(ctx context.Context, code string) error {
 // they have then. It takes the MANAGE_INVITES role.
 func (c *Client) GrantInviteTokens(ctx context.Context, userID string, amount int) (int, error) {
 	if amount > maxInviteTokens {
-		return 0, fmt.Errorf("stashbox: grantInvite: the server grants at most %d tokens at a time", maxInviteTokens)
+		return 0, refuse("grantInvite: the server grants at most %d tokens at a time", maxInviteTokens)
 	}
 	return c.inviteTokens(ctx, "grantInvite", "GrantInviteInput", userID, amount)
 }
@@ -340,7 +339,7 @@ func (c *Client) inviteTokens(ctx context.Context, root, inputType, userID strin
 		return 0, err
 	}
 	if amount < 1 {
-		return 0, fmt.Errorf("stashbox: %s: amount has to be positive", root)
+		return 0, refuse("%s: amount has to be positive", root)
 	}
 	return result[int](ctx, c, root, `mutation($input: `+inputType+`!) { `+root+`(input: $input) }`,
 		map[string]any{"input": map[string]any{"user_id": userID, "amount": amount}}, root)

@@ -327,11 +327,12 @@ c := stashbox.NewClient(url, stashbox.WithAPIKey(key), stashbox.WithSceneFields(
 | `errors.Is(err, ErrForbidden)` | the user lacks the role, or no key was sent |
 | `errors.Is(err, ErrRateLimited)` | too many requests (429) |
 | `errors.Is(err, ErrRedirect)` | the endpoint moved; use the final URL |
+| `errors.Is(err, ErrInvalidArgument)` | refused for an argument |
 | `IsRetryable(err)` | 429, 502, 503, 504 or a timeout: looks temporary |
 
 A write that timed out may still have been carried out, so look before sending
 it again: a second `CreateScene` makes a second scene.
 
 `*HTTPError` has the status and the start of the body, `*APIError` the GraphQL
-messages, and both have `RetryAfter`. Errors about an argument, such as a blank
-id, come back before anything is sent.
+messages, and both have `RetryAfter`. An `ErrInvalidArgument`, such as for a blank
+id, comes back before the call is sent; the server may refuse others.

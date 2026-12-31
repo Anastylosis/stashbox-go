@@ -3,6 +3,7 @@ package stashbox
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/url"
@@ -11,7 +12,8 @@ import (
 	"time"
 )
 
-// Sentinels for errors.Is; the error itself is an *HTTPError or *APIError.
+// Sentinels for errors.Is; but for ErrInvalidArgument, the error itself is an
+// *HTTPError or *APIError.
 var (
 	// ErrUnauthorized: the server rejected the API key.
 	ErrUnauthorized = errors.New("stashbox: the API key was rejected")
@@ -22,7 +24,20 @@ var (
 	// ErrRedirect: the endpoint redirects somewhere the API key or the query
 	// would not survive; use the final URL as the endpoint.
 	ErrRedirect = errors.New("stashbox: refusing a redirect that changes the host, the method or https; use the final URL as the endpoint")
+	// ErrInvalidArgument: the call was refused for one of its arguments. The
+	// error says which, and is neither an *HTTPError nor an *APIError.
+	ErrInvalidArgument = errors.New("stashbox: invalid argument")
 )
+
+// refusal is an error about an argument.
+type refusal struct{ error }
+
+func (r refusal) Is(target error) bool { return target == ErrInvalidArgument }
+func (r refusal) Unwrap() error        { return r.error }
+
+func refuse(format string, args ...any) error {
+	return refusal{fmt.Errorf("stashbox: "+format, args...)}
+}
 
 // notAuthorized is stash-box's message for a missing role, sent with a 200.
 const notAuthorized = "not authorized"

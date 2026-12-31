@@ -2,6 +2,7 @@ package stashbox
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -96,7 +97,7 @@ func TestFiltersRefused(t *testing.T) {
 		"page through extras": {Criteria: map[string]any{"page": 3}},
 	} {
 		s := newStub(t, `{}`)
-		if _, _, err := s.FindScenes(bg, f, 1, 1); err == nil || len(s.asked) > 0 {
+		if _, _, err := s.FindScenes(bg, f, 1, 1); !errors.Is(err, ErrInvalidArgument) || len(s.asked) > 0 {
 			t.Errorf("%s: err %v, %d sent", name, err, len(s.asked))
 		}
 	}
@@ -106,13 +107,14 @@ func TestFiltersRefused(t *testing.T) {
 		"tag search":       last(s.SearchTags(bg, TagSearch{})),
 		"performer search": last(s.SearchPerformers(bg, PerformerSearch{})),
 		"unknown gender":   last(s.SearchPerformers(bg, PerformerSearch{Term: "x", Gender: UnknownGender})),
+		"no studio":        func() error { _, _, err := s.FindStudio(bg, " "); return err }(),
 		"blank scene id":   last(s.FindScenesByID(bg, "a", "")),
 		"md5 lookup":       last(s.FindScenesByFingerprints(bg, [][]Hash{{{MD5, "a"}}})),
 		"long hash":        last(s.FindScenesByFingerprints(bg, [][]Hash{{{OSHash, strings.Repeat("a", 17)}}})),
 		"file, no hashes":  last(s.FindScenesByFingerprints(bg, [][]Hash{{}})),
 	} {
-		if err == nil {
-			t.Errorf("%s: no error", name)
+		if !errors.Is(err, ErrInvalidArgument) {
+			t.Errorf("%s: err %v", name, err)
 		}
 	}
 	if len(s.asked) > 0 {

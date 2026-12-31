@@ -2,7 +2,6 @@ package stashbox
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -160,7 +159,7 @@ func (c *Client) UnreadNotifications(ctx context.Context) (UnreadCount, error) {
 func (c *Client) MarkNotificationRead(ctx context.Context, notification Notification) error {
 	kind, id := notification.Type(), notification.targetID()
 	if kind == "" || id == "" {
-		return fmt.Errorf("stashbox: markNotificationsRead: not a notification from FindNotifications")
+		return refuse("markNotificationsRead: not a notification from FindNotifications")
 	}
 	return do(ctx, c, "markNotificationsRead", "notification: MarkNotificationReadInput",
 		map[string]any{"notification": map[string]any{"type": kind, "id": id}})
@@ -176,7 +175,7 @@ func (c *Client) MarkAllNotificationsRead(ctx context.Context) error {
 // the user lacks, VOTE or EDIT; [Client.FindAccount] shows what it kept.
 func (c *Client) SetNotificationSubscriptions(ctx context.Context, kinds ...NotificationType) error {
 	if slices.ContainsFunc(kinds, func(k NotificationType) bool { return strings.TrimSpace(string(k)) == "" }) {
-		return fmt.Errorf("stashbox: updateNotificationSubscriptions: blank type")
+		return refuse("updateNotificationSubscriptions: blank type")
 	}
 	return do(ctx, c, "updateNotificationSubscriptions", "subscriptions: [NotificationEnum!]!",
 		map[string]any{"subscriptions": append([]NotificationType{}, kinds...)})

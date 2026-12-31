@@ -2,8 +2,6 @@ package stashbox
 
 import (
 	"cmp"
-	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -81,7 +79,7 @@ func newCriteria() *criteria { return &criteria{m: map[string]any{}} }
 
 func (q *criteria) fail(format string, args ...any) {
 	if q.err == nil {
-		q.err = fmt.Errorf("stashbox: "+format, args...)
+		q.err = refuse(format, args...)
 	}
 }
 
@@ -176,4 +174,4 @@ func (q *criteria) input(extra map[string]any) (map[string]any, error) {
 	return q.m, q.err
 }
 
-var errBlankTerm = errors.New("stashbox: blank search term")
+var errBlankTerm = refuse("blank search term")

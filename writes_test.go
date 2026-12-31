@@ -330,7 +330,7 @@ func TestWritesRefused(t *testing.T) {
 		"notification made up": func(c *Client) error { return c.MarkNotificationRead(bg, Notification{}) },
 	} {
 		s := newStub(t, `{"data":{}}`)
-		if err := f(s.Client); err == nil || len(s.asked) > 0 {
+		if err := f(s.Client); !errors.Is(err, ErrInvalidArgument) || len(s.asked) > 0 {
 			t.Errorf("%s: err %v, %d requests", name, err, len(s.asked))
 		}
 	}

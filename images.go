@@ -34,7 +34,7 @@ func (c *Client) CreateImage(ctx context.Context, image ImageInput) (*Image, err
 		in["url"] = image.URL
 	}
 	if (image.URL == "") == (len(image.File) == 0) {
-		return nil, errors.New("stashbox: imageCreate: give either File or URL")
+		return nil, refuse("imageCreate: give either File or URL")
 	}
 	i, err := uploadInput[*Image](ctx, c, "imageCreate", "ImageCreateInput", imageFields, in, "file", image.File)
 	if err == nil && i == nil {
@@ -56,7 +56,7 @@ func uploadInput[T any](ctx context.Context, c *Client, root, inputType, selecti
 	}
 	var zero T
 	if len(file) > maxImage {
-		return zero, fmt.Errorf("stashbox: %s: the picture is over %d bytes", root, maxImage)
+		return zero, refuse("%s: the picture is over %d bytes", root, maxImage)
 	}
 	in = maps.Clone(in)
 	in[field] = nil

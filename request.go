@@ -39,7 +39,7 @@ func decodeResult[T any](data json.RawMessage, err error, what, name string) (T,
 // findOne fetches root(<arg>: $v) { selection }; found is false on null.
 func findOne[T any](ctx context.Context, c *Client, root, arg, argType, selection string, value any) (*T, bool, error) {
 	if s, ok := value.(string); ok && strings.TrimSpace(s) == "" {
-		return nil, false, fmt.Errorf("stashbox: %s: blank %s", root, arg)
+		return nil, false, refuse("%s: blank %s", root, arg)
 	}
 	v, err := result[*T](ctx, c, root, `query($v: `+argType+`!) { `+root+`(`+arg+`: $v) {`+selection+`} }`,
 		map[string]any{"v": value}, root)
@@ -105,7 +105,7 @@ func doInput(ctx context.Context, c *Client, root, inputType string, input any) 
 func notBlank(what string, pairs ...string) error {
 	for i := 0; i < len(pairs); i += 2 {
 		if strings.TrimSpace(pairs[i+1]) == "" {
-			return fmt.Errorf("stashbox: %s: blank %s", what, pairs[i])
+			return refuse("%s: blank %s", what, pairs[i])
 		}
 	}
 	return nil

@@ -3,7 +3,6 @@ package stashbox
 import (
 	"context"
 	"errors"
-	"fmt"
 )
 
 // FindSite returns the site with this id.
@@ -41,7 +40,7 @@ type SiteInput struct {
 
 func (s SiteInput) check(root string) error {
 	if len(s.ValidTypes) == 0 {
-		return fmt.Errorf("stashbox: %s: no valid types", root)
+		return refuse("%s: no valid types", root)
 	}
 	return notBlank(root, "name", s.Name)
 }

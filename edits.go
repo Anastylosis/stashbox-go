@@ -322,7 +322,7 @@ func (r EditRequest) input() (map[string]any, error) {
 	switch r.Operation {
 	case OpCreate:
 		if r.TargetID != "" {
-			return nil, fmt.Errorf("stashbox: an edit that creates a record has no TargetID")
+			return nil, refuse("an edit that creates a record has no TargetID")
 		}
 	case OpModify, OpDestroy, OpMerge:
 		if err := notBlank("edit", "TargetID", r.TargetID); err != nil {
@@ -330,15 +330,15 @@ func (r EditRequest) input() (map[string]any, error) {
 		}
 		in["id"] = r.TargetID
 	default:
-		return nil, fmt.Errorf("stashbox: unknown edit operation %q", r.Operation)
+		return nil, refuse("unknown edit operation %q", r.Operation)
 	}
 	if (len(r.MergeSourceIDs) > 0) != (r.Operation == OpMerge) {
-		return nil, fmt.Errorf("stashbox: MergeSourceIDs go with OpMerge, and only with it")
+		return nil, refuse("MergeSourceIDs go with OpMerge, and only with it")
 	}
 	if len(r.MergeSourceIDs) > 0 {
 		for _, id := range r.MergeSourceIDs {
 			if strings.TrimSpace(id) == "" || id == r.TargetID {
-				return nil, fmt.Errorf("stashbox: merge source %q is blank or the target itself", id)
+				return nil, refuse("merge source %q is blank or the target itself", id)
 			}
 		}
 		in["merge_source_ids"] = r.MergeSourceIDs
@@ -366,13 +366,13 @@ func submitEdit(ctx context.Context, c *Client, root, updateRoot, inputType, id 
 		in["options"] = AliasOptions{} // the defaults apply only within an object
 	}
 	if update && r.Bot {
-		return nil, fmt.Errorf("stashbox: %s: Bot is set when an edit is submitted and cannot be changed", updateRoot)
+		return nil, refuse("%s: Bot is set when an edit is submitted and cannot be changed", updateRoot)
 	}
 	switch {
 	case r.Operation == OpDestroy && update:
-		return nil, fmt.Errorf("stashbox: %s: an edit that destroys a record has nothing to change; this would only drop its votes", updateRoot)
+		return nil, refuse("%s: an edit that destroys a record has nothing to change; this would only drop its votes", updateRoot)
 	case r.Operation == OpDestroy && given:
-		return nil, fmt.Errorf("stashbox: an edit that destroys a record has no Details")
+		return nil, refuse("an edit that destroys a record has no Details")
 	case r.Operation == OpDestroy:
 	default:
 		mode := forChange
@@ -384,7 +384,7 @@ func submitEdit(ctx context.Context, c *Client, root, updateRoot, inputType, id 
 			return nil, err
 		}
 		if r.Operation != OpMerge && len(d) == 0 {
-			return nil, fmt.Errorf("stashbox: the edit has no Details")
+			return nil, refuse("the edit has no Details")
 		}
 		in["details"] = d // stash-box crashes on a merge without it
 	}
@@ -465,7 +465,7 @@ func (c *Client) UpdateTagEdit(ctx context.Context, editID string, request EditR
 
 func (c *Client) tagEdit(ctx context.Context, id string, update bool, r EditRequest, d *TagDetails) (*Edit, error) {
 	if r.Operation == OpMerge && (d == nil || d.Aliases == nil) {
-		return nil, fmt.Errorf("stashbox: tagEdit: Aliases is nil, and the merge would remove those of the target; pass them all")
+		return nil, refuse("tagEdit: Aliases is nil, and the merge would remove those of the target; pass them all")
 	}
 	return submitEdit(ctx, c, "tagEdit", "tagEditUpdate", "TagEditInput", id, update, r, orZero(d).input, d != nil, nil)
 }
@@ -582,7 +582,7 @@ func (c *Client) VoteOnEdit(ctx context.Context, id string, vote Vote) (*Edit, e
 		return nil, err
 	}
 	if !slices.Contains([]Vote{VoteAbstain, VoteAccept, VoteReject}, vote) {
-		return nil, fmt.Errorf("stashbox: editVote: %q is not a vote to cast; see ApproveEdit and CancelEdit", vote)
+		return nil, refuse("editVote: %q is not a vote to cast; see ApproveEdit and CancelEdit", vote)
 	}
 	return mutateRecord[Edit](ctx, c, "editVote", "EditVoteInput", editFields, map[string]any{"id": id, "vote": vote})
 }
@@ -689,7 +689,7 @@ func (c *Client) AmendEdit(ctx context.Context, id string, amendment EditAmendme
 		}
 	}
 	if len(in) == 2 {
-		return nil, fmt.Errorf("stashbox: amendEdit: nothing to take out")
+		return nil, refuse("amendEdit: nothing to take out")
 	}
 	return mutateRecord[Edit](ctx, c, "amendEdit", "AmendEditInput", editFields, in)
 }

@@ -344,6 +344,8 @@ func TestSweepOfEveryMethod(t *testing.T) {
 				t.Errorf("%s: refused its arguments, so nothing was tested: %v", m.Name, err)
 			} else if err == nil {
 				t.Errorf("%s: %s: no error", m.Name, name)
+			} else if errors.Is(err, ErrInvalidArgument) {
+				t.Errorf("%s: %s: a broken server counts as an invalid argument: %v", m.Name, name, err)
 			} else if strings.Contains(err.Error(), key) {
 				t.Errorf("%s: %s: the error holds the key: %v", m.Name, name, err)
 			}

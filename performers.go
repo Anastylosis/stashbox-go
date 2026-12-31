@@ -3,7 +3,6 @@ package stashbox
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"iter"
 	"strings"
@@ -140,7 +139,7 @@ func (c *Client) SearchPerformers(ctx context.Context, search PerformerSearch) (
 		return nil, err
 	}
 	if search.Gender == UnknownGender {
-		return nil, errors.New("stashbox: a search cannot look for an unknown gender; use FindPerformers")
+		return nil, refuse("a search cannot look for an unknown gender; use FindPerformers")
 	}
 	if search.Gender != "" {
 		vars["filter"] = map[string]any{"gender": search.Gender}
@@ -179,7 +178,7 @@ type StudioSceneCount struct {
 // limits it to that studio, its parent and those under it; empty means all.
 func (c *Client) PerformerStudios(ctx context.Context, performerID, networkID string) (studios []StudioSceneCount, found bool, err error) {
 	if strings.TrimSpace(performerID) == "" {
-		return nil, false, errors.New("stashbox: performer studios: blank performer id")
+		return nil, false, refuse("performer studios: blank performer id")
 	}
 	vars := map[string]any{"id": performerID}
 	if networkID != "" {

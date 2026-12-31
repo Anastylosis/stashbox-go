@@ -3,7 +3,6 @@ package stashbox
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"iter"
 	"strconv"
@@ -148,7 +147,7 @@ func (c *Client) AllScenes(ctx context.Context, filter SceneFilter) iter.Seq2[Sc
 func (c *Client) FindScenesByID(ctx context.Context, ids ...string) (map[string]Scene, error) {
 	for _, id := range ids {
 		if strings.TrimSpace(id) == "" {
-			return nil, errors.New("stashbox: finding scenes: blank id")
+			return nil, refuse("finding scenes: blank id")
 		}
 	}
 	out := map[string]Scene{}
@@ -197,14 +196,14 @@ func (c *Client) FindScenesByFingerprints(ctx context.Context, files [][]Hash) (
 	groups := make([][]map[string]any, len(files))
 	for i, hashes := range files {
 		if len(hashes) == 0 {
-			return nil, fmt.Errorf("stashbox: finding scenes by fingerprint: file %d has no hashes", i)
+			return nil, refuse("finding scenes by fingerprint: file %d has no hashes", i)
 		}
 		for _, h := range hashes {
 			if h.Algorithm != OSHash && h.Algorithm != PHash {
-				return nil, fmt.Errorf("stashbox: finding scenes by fingerprint: file %d: stash-box does not look up %q", i, h.Algorithm)
+				return nil, refuse("finding scenes by fingerprint: file %d: stash-box does not look up %q", i, h.Algorithm)
 			}
 			if err := checkHash(h.Value); err != nil {
-				return nil, fmt.Errorf("stashbox: finding scenes by fingerprint: file %d: %w", i, err)
+				return nil, refuse("finding scenes by fingerprint: file %d: %w", i, err)
 			}
 			groups[i] = append(groups[i], map[string]any{"algorithm": h.Algorithm, "hash": h.Value})
 		}
