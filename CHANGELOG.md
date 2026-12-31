@@ -3,6 +3,17 @@
 Release notes, written by hand once per release; see
 [CONTRIBUTING.md](CONTRIBUTING.md#cutting-a-release).
 
+## v0.3.0 (2026-12-31) — many performers, all notifications, the older search
+
+For stash-box v0.10.3, as v0.2.0. Nothing breaks.
+
+- `FindPerformersByID` reads many performers in one request, as `FindScenesByID` does
+- `AllNotifications` walks every notification
+- `LegacySearchScenes` runs the older scene search, for servers without the one
+  `SearchScenes` needs, such as ThePornDB
+- `ErrInvalidArgument` is behind every call refused for its arguments before anything is
+  sent, so that a mistake can be told from a server's answer with `errors.Is`
+
 ## v0.2.0 (2026-12-23) — one shape for searches and filters
 
 Still for stash-box v0.10.3. This release breaks callers of v0.1.0, so that 1.0
