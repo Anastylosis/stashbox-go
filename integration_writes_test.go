@@ -663,6 +663,14 @@ func TestLiveNotifications(t *testing.T) {
 	} else {
 		check(t, user.MarkNotificationRead(bg, list[0]))
 	}
+	var all []NotificationType
+	for n, err := range user.AllNotifications(bg, NotificationFilter{}) {
+		check(t, err)
+		all = append(all, n.Type())
+	}
+	if len(all) != 2 || all[0] != NotifyFingerprintMoved || all[1] != NotifyCommentOwnEdit {
+		t.Errorf("all notifications, newest first = %v", all)
+	}
 	check(t, user.MarkAllNotificationsRead(bg))
 	if n, err := user.UnreadNotifications(bg); err != nil || n.Total != 0 {
 		t.Errorf("unread = %+v %v", n, err)

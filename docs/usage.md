@@ -274,7 +274,9 @@ fetch it, and v0.10.3 holds one such picture at a time.
 ## Notifications
 
 `FindNotifications`, `UnreadNotifications`, `MarkNotificationRead` and
-`MarkAllNotificationsRead` are the bell on the website.
+`MarkAllNotificationsRead` are the bell on the website. `AllNotifications` walks
+them all; to mark unread ones as read, collect them first, because each one marked moves
+the rest forward a place.
 `SetNotificationSubscriptions` replaces what you are told about; the server
 silently drops types your role does not allow.
 

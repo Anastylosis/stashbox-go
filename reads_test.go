@@ -255,6 +255,34 @@ func TestAllWalksThePages(t *testing.T) {
 	}
 }
 
+func TestAllNotifications(t *testing.T) {
+	item := func(scene, hash string) string {
+		return `{"created":"2026-01-02T03:04:05Z","data":{"__typename":"FingerprintMovedScene","source_scene":{"id":"` + scene + `"},"target_scene":{"id":"t"},"fingerprint_hash":"` + hash + `"}}`
+	}
+	var first []string
+	for i := range 99 {
+		first = append(first, item(fmt.Sprintf("s%d", i), "a"))
+	}
+	first = append(first, item("s98", "b")) // another hash of the same scene, moved in one go
+	page := func(items ...string) string {
+		return `{"data":{"queryNotifications":{"count":101,"notifications":[` + strings.Join(items, ",") + `]}}}`
+	}
+	s := newStub(t, page(first...), page(item("s98", "b"), item("s99", "a"))) // one shifted onto page 2
+	n := 0
+	for _, err := range s.AllNotifications(bg, NotificationFilter{UnreadOnly: true}) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		n++
+	}
+	if n != 101 || len(s.asked) != 2 {
+		t.Errorf("%d notifications in %d requests", n, len(s.asked))
+	}
+	if want := `{"input":{"page":2,"per_page":100,"unread_only":true}}`; s.vars(t) != want {
+		t.Errorf("sent %s", s.vars(t))
+	}
+}
+
 func TestOtherFiltersAndSearches(t *testing.T) {
 	yes := true
 	s := newStub(t, `{"data":{"queryPerformers":{"count":0,"performers":[]},"queryStudios":{"count":0,"studios":[]},

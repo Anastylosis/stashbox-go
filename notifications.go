@@ -2,6 +2,7 @@ package stashbox
 
 import (
 	"context"
+	"iter"
 	"slices"
 	"strings"
 	"time"
@@ -139,6 +140,21 @@ func (c *Client) FindNotifications(ctx context.Context, filter NotificationFilte
 		in["type"] = filter.Type
 	}
 	return findPage[Notification](ctx, c, "queryNotifications", "notifications", "QueryNotificationsInput", notificationFields, in, page, perPage)
+}
+
+// AllNotifications walks every notification matching filter, newest first, 100 to
+// a request. It ends after the first error. Marking some as read on the way,
+// with UnreadOnly set, makes it miss others: collect them first.
+func (c *Client) AllNotifications(ctx context.Context, filter NotificationFilter) iter.Seq2[Notification, error] {
+	key := func(n Notification) string { // they have no id of their own
+		if n.targetID() == "" {
+			return "" // of a kind not known here: never taken for a repeated one
+		}
+		return strings.Join([]string{n.Data.Kind, n.targetID(), n.Data.Hash, n.Created.String()}, " ")
+	}
+	return all(key, func(page, perPage int) ([]Notification, int, error) {
+		return c.FindNotifications(ctx, filter, page, perPage)
+	})
 }
 
 // UnreadCount is how many notifications the user has not read.
