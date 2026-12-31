@@ -418,6 +418,11 @@ func TestLiveSearch(t *testing.T) {
 			t.Errorf("scenes by %s: %+v, %v", name, got, err)
 		}
 	}
+	for _, limit := range []int{0, 1} {
+		if got, err := c.LegacySearchScenes(bg, "rig scene", limit); err != nil || len(got) < 1 || got[0].ID != env("SCENE") || limit > 0 && len(got) > limit {
+			t.Errorf("legacy search, limit %d: %+v, %v", limit, got, err)
+		}
+	}
 	// A looked-up id is the same single answer on every page.
 	if got, err := c.SearchScenes(bg, SceneSearch{Term: env("SCENE"), Page: 2, PerPage: 5}); err != nil || len(got.Scenes) != 1 {
 		t.Errorf("page 2 of an id: %+v, %v", got, err)

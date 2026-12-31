@@ -240,6 +240,25 @@ func (c *Client) SearchScenes(ctx context.Context, search SceneSearch) (*SceneSe
 	return out, nil
 }
 
+// LegacySearchScenes runs the older search that stash-box deprecates, for servers
+// without the one [Client.SearchScenes] needs, such as ThePornDB. It gives no
+// count and no further pages; limit 0 leaves the number to the server.
+func (c *Client) LegacySearchScenes(ctx context.Context, term string, limit int) ([]Scene, error) {
+	if strings.TrimSpace(term) == "" {
+		return nil, errBlankTerm
+	}
+	const root = "searchScene"
+	params, args, vars := "$term: String!", "term: $term", map[string]any{"term": strings.TrimSpace(term)}
+	if limit > 0 {
+		params, args, vars["limit"] = params+", $limit: Int", args+", limit: $limit", limit
+	}
+	found, err := result[[]Scene](ctx, c, root, `query(`+params+`) { `+root+`(`+args+`) {`+c.sceneFields+`} }`, vars, root)
+	if err == nil && found == nil {
+		return nil, fmt.Errorf("%s: the response has no list", root)
+	}
+	return found, err
+}
+
 func searchVars(term string, page, perPage int) (map[string]any, error) {
 	if strings.TrimSpace(term) == "" {
 		return nil, errBlankTerm

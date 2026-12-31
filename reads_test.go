@@ -104,6 +104,7 @@ func TestFiltersRefused(t *testing.T) {
 	s := newStub(t, `{}`)
 	for name, err := range map[string]error{
 		"scene search":     last(s.SearchScenes(bg, SceneSearch{Term: " "})),
+		"legacy search":    last(s.LegacySearchScenes(bg, " ", 0)),
 		"tag search":       last(s.SearchTags(bg, TagSearch{})),
 		"performer search": last(s.SearchPerformers(bg, PerformerSearch{})),
 		"unknown gender":   last(s.SearchPerformers(bg, PerformerSearch{Term: "x", Gender: UnknownGender})),
@@ -252,6 +253,40 @@ func TestAllWalksThePages(t *testing.T) {
 	}
 	if len(s.asked) != 1 {
 		t.Errorf("stopping early still sent %d requests", len(s.asked))
+	}
+}
+
+func TestLegacySearchScenes(t *testing.T) {
+	s := newStub(t, `{"data":{"searchScene":[{"id":"1"}]}}`)
+	for limit, want := range map[int]string{0: `{"term":"x"}`, 3: `{"limit":3,"term":"x"}`} {
+		got, err := s.LegacySearchScenes(bg, " x ", limit)
+		if err != nil || len(got) != 1 || got[0].ID != "1" || s.vars(t) != want {
+			t.Errorf("limit %d: %v, %v, sent %s", limit, got, err, s.vars(t))
+		}
+	}
+}
+
+func TestLegacySearchScenes_NoList(t *testing.T) {
+	if got, err := newStub(t, `{"data":{"searchScene":null}}`).LegacySearchScenes(bg, "x", 0); err == nil {
+		t.Errorf("null is %v", got)
+	}
+	if got, err := newStub(t, `{"data":{"searchScene":[]}}`).LegacySearchScenes(bg, "x", 0); err != nil || len(got) != 0 {
+		t.Errorf("nothing found is %v, %v", got, err)
+	}
+}
+
+func TestAllNotifications_UnknownKind(t *testing.T) {
+	one := `{"created":"2026-01-02T03:04:05Z","data":{"__typename":"NewKind"}}`
+	s := newStub(t, `{"data":{"queryNotifications":{"count":3,"notifications":[`+one+`,`+one+`,`+one+`]}}}`)
+	n := 0
+	for _, err := range s.AllNotifications(bg, NotificationFilter{}) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		n++
+	}
+	if n != 3 {
+		t.Errorf("%d of 3", n)
 	}
 }
 

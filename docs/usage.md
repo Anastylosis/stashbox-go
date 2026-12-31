@@ -305,6 +305,8 @@ ThePornDB offers a part of this API. Checked in December 2026, reading only:
   counts only the page.
 - **Fails there:** `FindScenes` (it answers with no list), `SearchPerformers`
   (status 500).
+- **Its own way:** search scenes with `LegacySearchScenes`, and limit 0; it lacks what
+  `SearchScenes` calls.
 - **Not offered:** the other searches, sites, edits, `Version`, `Config`.
 - It has fingerprint submission, drafts and favorites; those are untested.
 
