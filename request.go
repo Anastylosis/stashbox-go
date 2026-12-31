@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"iter"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -47,6 +49,45 @@ func findOne[T any](ctx context.Context, c *Client, root, arg, argType, selectio
 		return nil, false, err
 	}
 	return v, true, nil
+}
+
+// findMany fetches root(id: $v) { selection } for each id, sceneBatch to a
+// request.
+func findMany[T any](ctx context.Context, c *Client, what, root, selection string, ids []string) (map[string]T, error) {
+	for _, id := range ids {
+		if strings.TrimSpace(id) == "" {
+			return nil, refuse("finding %s: blank id", what)
+		}
+	}
+	out := map[string]T{}
+	for chunk := range slices.Chunk(ids, sceneBatch) {
+		var args, body strings.Builder
+		vars := map[string]any{}
+		for i, id := range chunk {
+			n := strconv.Itoa(i)
+			args.WriteString(" $i" + n + ": ID!")
+			body.WriteString(" s" + n + ": " + root + "(id: $i" + n + ") {" + selection + "}")
+			vars["i"+n] = id
+		}
+		data, err := c.Execute(ctx, "query("+args.String()+") {"+body.String()+" }", vars)
+		if err != nil {
+			return nil, fmt.Errorf("finding %s: %w", what, err)
+		}
+		var found map[string]*T
+		if err := json.Unmarshal(data, &found); err != nil {
+			return nil, fmt.Errorf("finding %s: decoding: %w", what, err)
+		}
+		for i, id := range chunk {
+			v, ok := found["s"+strconv.Itoa(i)]
+			if !ok {
+				return nil, fmt.Errorf("finding %s: the response leaves out %s", what, id)
+			}
+			if v != nil {
+				out[id] = *v
+			}
+		}
+	}
+	return out, nil
 }
 
 // findPage runs root(input: $input) { count <list> }.

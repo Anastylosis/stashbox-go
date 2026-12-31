@@ -49,8 +49,8 @@ tag, found, err := c.FindTagByNameOrAlias(ctx, "example")
 - Dates are text, because they may be partial: `2020-05-01`, `2020-05` or
   `2020`.
 
-`FindScenesByID` fetches many scenes, 40 to a request, and leaves out of its
-map those the server does not have. An id that is no UUID fails the whole call.
+`FindScenesByID` and `FindPerformersByID` fetch many records, 40 to a request, and
+leave out of their map those the server does not have. An id that is no UUID fails the whole call.
 
 ## Fingerprints
 

@@ -264,6 +264,11 @@ func TestLivePerformers(t *testing.T) {
 	if err != nil || !found || !old.Deleted || old.MergedIntoID != env("PERFORMER") {
 		t.Errorf("merged performer = %+v %v %v", old, found, err)
 	}
+	const nobody = "00000000-0000-7000-8000-000000000000"
+	if many, err := c.FindPerformersByID(bg, env("PERFORMER"), nobody, env("MERGED_PERFORMER")); err != nil || len(many) != 2 ||
+		many[env("PERFORMER")].Name != "Rig Performer" || !many[env("MERGED_PERFORMER")].Deleted {
+		t.Errorf("performers by id = %+v %v", many, err)
+	}
 	studios, found, err := c.PerformerStudios(bg, env("PERFORMER"), "")
 	if err != nil || !found || len(studios) != 1 || studios[0].Studio.ID != env("STUDIO") || studios[0].SceneCount != 1 {
 		t.Errorf("studios = %+v %v %v", studios, found, err)

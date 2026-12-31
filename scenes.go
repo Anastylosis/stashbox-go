@@ -145,41 +145,7 @@ func (c *Client) AllScenes(ctx context.Context, filter SceneFilter) iter.Seq2[Sc
 // id. Those the server does not have are missing from the map. One that is no
 // UUID fails the call.
 func (c *Client) FindScenesByID(ctx context.Context, ids ...string) (map[string]Scene, error) {
-	for _, id := range ids {
-		if strings.TrimSpace(id) == "" {
-			return nil, refuse("finding scenes: blank id")
-		}
-	}
-	out := map[string]Scene{}
-	for start := 0; start < len(ids); start += sceneBatch {
-		chunk := ids[start:min(start+sceneBatch, len(ids))]
-		var args, body strings.Builder
-		vars := map[string]any{}
-		for i, id := range chunk {
-			n := strconv.Itoa(i)
-			args.WriteString(" $i" + n + ": ID!")
-			body.WriteString(" s" + n + ": findScene(id: $i" + n + ") {" + c.sceneFields + "}")
-			vars["i"+n] = id
-		}
-		data, err := c.Execute(ctx, "query("+args.String()+") {"+body.String()+" }", vars)
-		if err != nil {
-			return nil, fmt.Errorf("finding scenes: %w", err)
-		}
-		var found map[string]*Scene
-		if err := json.Unmarshal(data, &found); err != nil {
-			return nil, fmt.Errorf("finding scenes: decoding: %w", err)
-		}
-		for i, id := range chunk {
-			s, ok := found["s"+strconv.Itoa(i)]
-			if !ok {
-				return nil, fmt.Errorf("finding scenes: the response leaves out %s", id)
-			}
-			if s != nil {
-				out[id] = *s
-			}
-		}
-	}
-	return out, nil
+	return findMany[Scene](ctx, c, "scenes", "findScene", c.sceneFields, ids)
 }
 
 // Hash is a fingerprint to look up.

@@ -84,6 +84,13 @@ func (c *Client) FindPerformer(ctx context.Context, id string) (performer *Perfo
 	return findOne[Performer](ctx, c, "findPerformer", "id", "ID", c.performerFields, id)
 }
 
+// FindPerformersByID looks performers up by id, 40 to a request, and returns
+// them by id. Those the server does not have are missing from the map. One that
+// is no UUID fails the call.
+func (c *Client) FindPerformersByID(ctx context.Context, ids ...string) (map[string]Performer, error) {
+	return findMany[Performer](ctx, c, "performers", "findPerformer", c.performerFields, ids)
+}
+
 // FindPerformers returns one page of the performers matching filter and how
 // many match in all. page counts from 1; perPage 0 means 25. Deleted ones are
 // left out.

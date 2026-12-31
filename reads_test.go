@@ -152,6 +152,20 @@ func TestFindScenesByID(t *testing.T) {
 	}
 }
 
+func TestFindPerformersByID(t *testing.T) {
+	s := newStub(t, `{"data":{"s0":{"id":"a","name":"One"},"s1":null}}`)
+	got, err := s.FindPerformersByID(bg, "a", "b")
+	if err != nil || len(got) != 1 || got["a"].Name != "One" || s.vars(t) != `{"i0":"a","i1":"b"}` {
+		t.Errorf("got %+v, %v, sent %s", got, err, s.vars(t))
+	}
+	if _, err := s.FindPerformersByID(bg, "a", " "); !errors.Is(err, ErrInvalidArgument) {
+		t.Errorf("a blank id: %v", err)
+	}
+	if _, err := newStub(t, `{"data":{"s0":null}}`).FindPerformersByID(bg, "a", "b"); err == nil {
+		t.Error("an answer that leaves one out passed")
+	}
+}
+
 func TestFindScenesByFingerprints(t *testing.T) {
 	answer := func(n int) string {
 		return `{"data":{"findScenesBySceneFingerprints":[[{"id":"1"}]` + strings.Repeat(`,[]`, n-1) + `]}}`
