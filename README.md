@@ -1,8 +1,9 @@
 # stashbox-go
 
 [![CI](https://github.com/Anastylosis/stashbox-go/actions/workflows/ci.yml/badge.svg)](https://github.com/Anastylosis/stashbox-go/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/Anastylosis/stashbox-go/branch/master/graph/badge.svg)](https://codecov.io/gh/Anastylosis/stashbox-go)
 [![Go Reference](https://pkg.go.dev/badge/github.com/Anastylosis/stashbox-go.svg)](https://pkg.go.dev/github.com/Anastylosis/stashbox-go)
-[![Go Report Card](https://goreportcard.com/badge/github.com/Anastylosis/stashbox-go)](https://goreportcard.com/report/github.com/Anastylosis/stashbox-go)
+[![Release](https://img.shields.io/github/v/release/Anastylosis/stashbox-go)](https://github.com/Anastylosis/stashbox-go/releases/latest)
 
 A Go client for the GraphQL API of a [stash-box](https://github.com/stashapp/stash-box)
 server, the kind of shared metadata database StashDB runs on.
@@ -89,7 +90,7 @@ counting deprecated ones. A test keeps that sentence true.
 
 | stashbox-go | stash-box |
 |---|---|
-| v0.1, v0.2 | v0.10.3 |
+| v0.1 to v0.3 | v0.10.3 |
 
 `TestedStashBoxVersion` holds the same. Servers that imitate stash-box's API
 may lack fields it selects, and GraphQL then refuses the whole query;
